@@ -162,13 +162,12 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         //Check if none of the fields is empty
         self.all_fields_are_set(specification_level)?;
 
-        if self.payer_financial_account_ibanid.is_some()
-            || self.payee_account_ibanid.is_some()
+        if non_empty(self.payer_financial_account_ibanid).is_some()
             || self
                 .payee_financial_account_proprietary_id
                 .is_some()
             || self
-                .payee_party_creditor_financial_account_info
+                .payee_financial_account_info
                 .is_some()
             || self
                 .specified_trade_settlement_payment_means_type_code
@@ -189,9 +188,9 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
                             self.specified_trade_settlement_payment_means_information,
                         ),
                         applicable_trade_settlement_financial_card: None,
-                        payer_party_debtor_financial_account: None,
+                        payer_financial_account: None,
                         payee_party_creditor_financial_account: None,
-                        payee_specified_creditor_financial_institution: None,
+                        payee_financial_institution_bic_id: None,
                     });
             }
             let payment_means = &mut self.specified_trade_settlement_payment_means[0];
@@ -204,13 +203,18 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
             if let Some(card) = self.applicable_settlement_financial_card {
                 payment_means.applicable_trade_settlement_financial_card = Some(card);
             }
-            if let Some(ibanid) = self.payer_financial_account_ibanid {
-                payment_means.payer_party_debtor_financial_account =
-                    Some(PayerPartyDebtorFinancialAccount { ibanid });
+            if let Some(ibanid) =
+                non_empty(self.payer_financial_account_ibanid)
+            {
+                payment_means.payer_financial_account =
+                    Some(PayerFinancialAccount {
+                        iban_id: ibanid,
+                    });
             }
-            if let Some(info) = self.payee_party_creditor_financial_account_info {
+            if let Some(info) = self.payee_financial_account_info {
                 payment_means.payee_party_creditor_financial_account = Some(info.account);
-                payment_means.payee_specified_creditor_financial_institution = info.institution;
+                payment_means.payee_financial_institution_bic_id =
+                    info.payee_financial_institution_bic_id;
             }
         }
 

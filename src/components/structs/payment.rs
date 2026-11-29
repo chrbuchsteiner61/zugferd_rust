@@ -12,29 +12,26 @@ pub struct SpecifiedTradeSettlementPaymentMeans<'invoice> {
         rename = "ram:ApplicableTradeSettlementFinancialCard",
         skip_serializing_if = "Option::is_none"
     )]
-    pub applicable_trade_settlement_financial_card:
-        Option<ApplicableTradeSettlementFinancialCard<'invoice>>,
+    pub applicable_trade_settlement_financial_card: Option<FinancialCard<'invoice>>,
     #[serde(
         rename = "ram:PayerPartyDebtorFinancialAccount",
         skip_serializing_if = "Option::is_none"
     )]
-    pub payer_party_debtor_financial_account: Option<PayerPartyDebtorFinancialAccount<'invoice>>,
+    pub payer_financial_account: Option<PayerFinancialAccount<'invoice>>,
     #[serde(
         rename = "ram:PayeePartyCreditorFinancialAccount",
         skip_serializing_if = "Option::is_none"
     )]
-    pub payee_party_creditor_financial_account:
-        Option<PayeePartyCreditorFinancialAccount<'invoice>>,
+    pub payee_party_creditor_financial_account: Option<PayeeFinancialAccount<'invoice>>,
     #[serde(
         rename = "ram:PayeeSpecifiedCreditorFinancialInstitution",
         skip_serializing_if = "Option::is_none"
     )]
-    pub payee_specified_creditor_financial_institution:
-        Option<PayeeSpecifiedCreditorFinancialInstitution<'invoice>>,
+    pub payee_financial_institution_bic_id: Option<PayeeFinancialInstitutionBICID<'invoice>>,
 }
 
 #[derive(Serialize, Clone, Copy, Debug)]
-pub struct ApplicableTradeSettlementFinancialCard<'invoice> {
+pub struct FinancialCard<'invoice> {
     #[serde(rename = "ram:ID")]
     pub id: &'invoice str, // TODO: should this be an enum?
     #[serde(rename = "ram:CardholderName", skip_serializing_if = "Option::is_none")]
@@ -42,15 +39,15 @@ pub struct ApplicableTradeSettlementFinancialCard<'invoice> {
 }
 
 #[derive(Serialize, Clone, Copy, Debug)]
-pub struct PayerPartyDebtorFinancialAccount<'invoice> {
+pub struct PayerFinancialAccount<'invoice> {
     #[serde(rename = "ram:IBANID")]
-    pub ibanid: &'invoice str,
+    pub iban_id: &'invoice str,
 }
 
 #[derive(Serialize, Clone, Copy, Debug)]
-pub struct PayeePartyCreditorFinancialAccount<'invoice> {
+pub struct PayeeFinancialAccount<'invoice> {
     #[serde(rename = "ram:IBANID", skip_serializing_if = "Option::is_none")]
-    pub ibanid: Option<&'invoice str>, // TODO: should this be a custom type? Or the crate `iban`?
+    pub iban_id: Option<&'invoice str>, // TODO: should this be a custom type? Or the crate `iban`?
     #[serde(rename = "ram:AccountName", skip_serializing_if = "Option::is_none")]
     pub account_name: Option<&'invoice str>, // TODO: should this be a custom type? Or the crate `iban`?
     #[serde(rename = "ram:ProprietaryID", skip_serializing_if = "Option::is_none")]
@@ -58,16 +55,16 @@ pub struct PayeePartyCreditorFinancialAccount<'invoice> {
 }
 
 #[derive(Serialize, Clone, Copy, Debug)]
-pub struct PayeeSpecifiedCreditorFinancialInstitution<'invoice> {
+pub struct PayeeFinancialInstitutionBICID<'invoice> {
     #[serde(rename = "ram:BICID")]
-    pub bicid: &'invoice str,
+    pub bic_id: &'invoice str,
 }
 
 /// Composite struct for all payee financial account information
 #[derive(Serialize, Clone, Copy, Debug)]
-pub struct PayeePartyCreditorFinancialAccountInfo<'invoice> {
-    pub account: PayeePartyCreditorFinancialAccount<'invoice>,
-    pub institution: Option<PayeeSpecifiedCreditorFinancialInstitution<'invoice>>,
+pub struct PayeeFinancialAccountInfo<'invoice> {
+    pub account: PayeeFinancialAccount<'invoice>,
+    pub payee_financial_institution_bic_id: Option<PayeeFinancialInstitutionBICID<'invoice>>,
 }
 
 #[derive(Serialize, Clone, Debug)]

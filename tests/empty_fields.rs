@@ -63,7 +63,7 @@ fn payment_card_id_is_emitted_without_cardholder_name() {
     let mut builder = minimum_builder("", "");
     builder
         .set_specified_trade_settlement_payment_means_type_code("54")
-        .set_applicable_settlement_financial_card_id("CARD-123");
+        .set_financial_card_id("CARD-123");
 
     let xml = builder.to_xml_string(SpecificationLevel::Minimum).unwrap();
     assert!(
@@ -71,6 +71,68 @@ fn payment_card_id_is_emitted_without_cardholder_name() {
         "{xml}"
     );
     assert!(!xml.contains("CardholderName"), "{xml}");
+}
+
+#[test]
+fn payer_and_payee_ibans_are_omitted_when_blank() {
+    let mut builder = minimum_builder("", "");
+    builder
+        .set_payer_financial_account_ibanid(" ")
+        .set_payee_ibanid(" ");
+
+    let xml = builder
+        .to_xml_string(SpecificationLevel::Minimum)
+        .expect("invoice without IBANs should build");
+    assert!(!xml.contains("PayerPartyDebtorFinancialAccount"), "{xml}");
+    assert!(!xml.contains("PayeePartyCreditorFinancialAccount"), "{xml}");
+    assert!(!xml.contains("<ram:IBANID>"), "{xml}");
+}
+
+#[test]
+fn payer_and_payee_ibans_remain_separate_optional_fields() {
+    let mut payer_only = minimum_builder("", "");
+    payer_only.set_payer_financial_account_ibanid("DE89370400440532013000");
+    let payer_xml = payer_only
+        .to_xml_string(SpecificationLevel::Minimum)
+        .expect("payer IBAN-only invoice should build");
+    assert!(
+        payer_xml.contains("PayerPartyDebtorFinancialAccount"),
+        "{payer_xml}"
+    );
+    assert!(
+        !payer_xml.contains("PayeePartyCreditorFinancialAccount"),
+        "{payer_xml}"
+    );
+
+    let mut payee_only = minimum_builder("", "");
+    payee_only.set_payee_financial_account_ibanid("DE02120300000000202051");
+    let payee_xml = payee_only
+        .to_xml_string(SpecificationLevel::Minimum)
+        .expect("payee IBAN-only invoice should build");
+    assert!(
+        !payee_xml.contains("PayerPartyDebtorFinancialAccount"),
+        "{payee_xml}"
+    );
+    assert!(
+        payee_xml.contains("PayeePartyCreditorFinancialAccount"),
+        "{payee_xml}"
+    );
+}
+
+#[test]
+fn both_ibans_are_optional_from_basic_wl_and_higher() {
+    for level in [
+        SpecificationLevel::BasicWithoutLines,
+        SpecificationLevel::Basic,
+        SpecificationLevel::En16931,
+    ] {
+        let xml = full_builder()
+            .to_xml_string(level)
+            .expect("BASIC WL and higher profiles should allow missing IBANs");
+        assert!(!xml.contains("PayerPartyDebtorFinancialAccount"), "{xml}");
+        assert!(!xml.contains("PayeePartyCreditorFinancialAccount"), "{xml}");
+        assert!(!xml.contains("<ram:IBANID>"), "{xml}");
+    }
 }
 
 #[test]
@@ -120,7 +182,7 @@ fn payment_card_requires_nonempty_id() {
         let error = builder.build(SpecificationLevel::Minimum).unwrap_err();
         assert!(error.contains("financial card: ID not set"), "{error}");
 
-        builder.set_applicable_settlement_financial_card_id("  ");
+        builder.set_financial_card_id("  ");
         let error = builder
             .to_xml_string(SpecificationLevel::Minimum)
             .unwrap_err();
@@ -128,7 +190,7 @@ fn payment_card_requires_nonempty_id() {
     }
 
     let mut builder = minimum_builder("", "");
-    builder.set_applicable_settlement_financial_card_cardholder_name("Invoice Buyer");
+    builder.set_financial_cardholder_name("Invoice Buyer");
     let error = builder
         .to_xml_string(SpecificationLevel::Minimum)
         .unwrap_err();
@@ -148,8 +210,6 @@ fn full_builder<'a>() -> InvoiceBuilder<'a> {
         .set_buyers_postal_trade_address_postcode_code("77777")
         .set_buyers_postal_trade_address_city_name("Springfield")
         .set_occurrence_date(date(2024, 7, 6))
-        .set_payer_financial_account_ibanid("DE89370400440532013000")
-        .set_payee_account_ibanid("DE02120300000000202051")
         .set_applicable_trade_tax_basis_amount(100.0)
         .set_applicable_trade_tax_calculated_amount(19.0)
         .set_applicable_trade_tax_rate_applicable_percent(19.0)

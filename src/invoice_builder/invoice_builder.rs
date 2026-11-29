@@ -82,7 +82,7 @@ pub struct InvoiceBuilder<'invoice_builder> {
     specified_trade_settlement_payment_means: Vec<SpecifiedTradeSettlementPaymentMeans<'invoice_builder>>,
     specified_trade_settlement_payment_means_type_code: Option<&'invoice_builder str>,
     payer_financial_account_ibanid: Option<&'invoice_builder str>,
-    payee_account_ibanid: Option<&'invoice_builder str>,
+    payee_financial_account_ibanid: Option<&'invoice_builder str>,
     payee_financial_account_proprietary_id: Option<&'invoice_builder str>,
     specified_trade_payment_terms: Option<SpecifiedTradePaymentTerms<'invoice_builder>>,
     specified_trade_allowance_charge: Vec<SpecifiedTradeAllowanceCharge<'invoice_builder>>,
@@ -93,8 +93,8 @@ pub struct InvoiceBuilder<'invoice_builder> {
     //EN 16931 specification
     //Payment information according to EN 16931 specification
     specified_trade_settlement_payment_means_information: Option<&'invoice_builder str>,
-    applicable_settlement_financial_card: Option<ApplicableTradeSettlementFinancialCard<'invoice_builder>>,
-    payee_party_creditor_financial_account_info: Option<PayeePartyCreditorFinancialAccountInfo<'invoice_builder>>,
+    applicable_settlement_financial_card: Option<FinancialCard<'invoice_builder>>,
+    payee_financial_account_info: Option<PayeeFinancialAccountInfo<'invoice_builder>>,
     // parties according to EN 16931 specification
     buyer_trade_party_trading_business_name: Option<&'invoice_builder str>,
     buyers_defined_trade_contact: Option<TradeContact<'invoice_builder>>,
@@ -156,9 +156,9 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
             specified_trade_settlement_payment_means_information: None,
             applicable_settlement_financial_card: None,
             payer_financial_account_ibanid: None,
-            payee_account_ibanid: None,
+            payee_financial_account_ibanid: None,
             payee_financial_account_proprietary_id: None,
-            payee_party_creditor_financial_account_info: None,
+            payee_financial_account_info: None,
             specified_trade_payment_terms: None,
             specified_trade_allowance_charge: Vec::new(),
 
@@ -257,10 +257,10 @@ mod test {
             .set_monetary_summation_grand_total_amount(sum_gross)
             .set_monetary_summation_due_payable_amount(sum_gross)
             .set_payer_financial_account_ibanid("DE89370400440532013000")
-            .set_payee_account_ibanid("DE02120300000000202051")
-            .set_payee_creditor_account_name("Someone's Account")
+            .set_payee_ibanid("DE02120300000000202051")
+            .set_payee_account_name("Someone's Account")
             .set_payee_financial_account_proprietary_id("ACC-123")
-            .set_payee_creditor_bic_id("COBADEFFXXX");
+            .set_payee_financial_institution_bic_id("COBADEFFXXX");
         let xml = invoice_builder.to_xml_string(specification_level).unwrap();
 
         assert!(xml.contains("<ram:TypeCode>30</ram:TypeCode>"));
@@ -295,8 +295,8 @@ mod test {
             .set_monetary_summation_due_payable_amount(119.0)
             .set_specified_trade_settlement_payment_means_type_code("58")
             .set_specified_trade_settlement_payment_means_information("SEPA transfer")
-            .set_applicable_settlement_financial_card_id("CARD-123")
-            .set_applicable_settlement_financial_card_cardholder_name("Invoice Buyer");
+            .set_financial_card_id("CARD-123")
+            .set_financial_cardholder_name("Invoice Buyer");
 
         let xml = invoice_builder.to_xml_string(specification_level).unwrap();
         assert!(xml.contains("<ram:TypeCode>58</ram:TypeCode>"));

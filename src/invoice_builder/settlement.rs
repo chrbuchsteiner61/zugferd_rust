@@ -1,8 +1,8 @@
 use super::InvoiceBuilder;
 use crate::components::enums::currency_code::CurrencyCode;
 use crate::components::structs::{
-    ApplicableTradeSettlementFinancialCard, PayeePartyCreditorFinancialAccount,
-    PayeePartyCreditorFinancialAccountInfo, PayeeSpecifiedCreditorFinancialInstitution,
+    FinancialCard, PayeeFinancialAccount,
+    PayeeFinancialAccountInfo, PayeeFinancialInstitutionBICID,
     TradeAllowanceCharge, TaxPoint, SpecifiedTradeAllowanceCharge, TaxTotalAmount,
 };
 
@@ -56,12 +56,12 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
     }
 
     /// Sets the required card identifier when card payment details are provided.
-    pub fn set_applicable_settlement_financial_card_id(
+    pub fn set_financial_card_id(
         &mut self,
         card_id: &'invoice_builder str,
     ) -> &mut Self {
         let card = self.applicable_settlement_financial_card.get_or_insert(
-            ApplicableTradeSettlementFinancialCard {
+            FinancialCard {
                 id: card_id,
                 cardholder_name: None,
             },
@@ -71,12 +71,12 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
     }
 
     /// Sets the optional cardholder name; the card identifier is still required.
-    pub fn set_applicable_settlement_financial_card_cardholder_name(
+    pub fn set_financial_cardholder_name(
         &mut self,
         cardholder_name: &'invoice_builder str,
     ) -> &mut Self {
-        let card = self.applicable_settlement_financial_card.get_or_insert(
-            ApplicableTradeSettlementFinancialCard {
+        let card: &mut FinancialCard<'invoice_builder> = self.applicable_settlement_financial_card.get_or_insert(
+            FinancialCard {
                 id: "",
                 cardholder_name: None,
             },
@@ -87,43 +87,58 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
 
     pub fn set_payer_financial_account_ibanid(
         &mut self,
-        ibanid: &'invoice_builder str,
+        iban_id: &'invoice_builder str,
     ) -> &mut Self {
-        self.payer_financial_account_ibanid = Some(ibanid);
+        self.payer_financial_account_ibanid =
+            (!iban_id.trim().is_empty()).then_some(iban_id);
         self
     }
 
-    pub fn set_payee_account_ibanid(
+    pub fn set_payee_financial_account_ibanid(
         &mut self,
         ibanid: &'invoice_builder str,
     ) -> &mut Self {
-        let info = self
-            .payee_party_creditor_financial_account_info
-            .get_or_insert(PayeePartyCreditorFinancialAccountInfo {
-                account: PayeePartyCreditorFinancialAccount {
-                    ibanid: None,
+        self.set_payee_ibanid(ibanid)
+    }
+
+    pub fn set_payee_ibanid(
+        &mut self,
+        ibanid: &'invoice_builder str,
+    ) -> &mut Self {
+        self.payee_financial_account_ibanid = (!ibanid.trim().is_empty()).then_some(ibanid);
+        if ibanid.trim().is_empty() {
+            if let Some(info) = self.payee_financial_account_info.as_mut() {
+                info.account.iban_id = None;
+            }
+            return self;
+        }
+        let info: &mut PayeeFinancialAccountInfo<'invoice_builder> = self
+            .payee_financial_account_info
+            .get_or_insert(PayeeFinancialAccountInfo {
+                account: PayeeFinancialAccount {
+                    iban_id: None,
                     account_name: None,
                     proprietary_id: None,
                 },
-                institution: None,
+                payee_financial_institution_bic_id: None,
             });
-        info.account.ibanid = Some(ibanid);
+        info.account.iban_id = Some(ibanid);
         self
     }
 
-    pub fn set_payee_creditor_account_name(
+    pub fn set_payee_account_name(
         &mut self,
         account_name: &'invoice_builder str,
     ) -> &mut Self {
         let info = self
-            .payee_party_creditor_financial_account_info
-            .get_or_insert(PayeePartyCreditorFinancialAccountInfo {
-                account: PayeePartyCreditorFinancialAccount {
-                    ibanid: None,
+            .payee_financial_account_info
+            .get_or_insert(PayeeFinancialAccountInfo {
+                account: PayeeFinancialAccount {
+                    iban_id: None,
                     account_name: None,
                     proprietary_id: None,
                 },
-                institution: None,
+                payee_financial_institution_bic_id: None,
             });
         info.account.account_name = Some(account_name);
         self
@@ -134,14 +149,14 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         proprietary_id: &'invoice_builder str,
     ) -> &mut Self {
         let info = self
-            .payee_party_creditor_financial_account_info
-            .get_or_insert(PayeePartyCreditorFinancialAccountInfo {
-                account: PayeePartyCreditorFinancialAccount {
-                    ibanid: None,
+            .payee_financial_account_info
+            .get_or_insert(PayeeFinancialAccountInfo {
+                account: PayeeFinancialAccount {
+                    iban_id: None,
                     account_name: None,
                     proprietary_id: None,
                 },
-                institution: None,
+                payee_financial_institution_bic_id: None,
             });
         info.account.proprietary_id = Some(proprietary_id);
         self
@@ -149,19 +164,27 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
 
     pub fn set_payee_creditor_bic_id(
         &mut self,
-        bicid: &'invoice_builder str,
+        bic_id: &'invoice_builder str,
+    ) -> &mut Self {
+        self.set_payee_financial_institution_bic_id(bic_id)
+    }
+
+    pub fn set_payee_financial_institution_bic_id(
+        &mut self,
+        bic_id: &'invoice_builder str,
     ) -> &mut Self {
         let info = self
-            .payee_party_creditor_financial_account_info
-            .get_or_insert(PayeePartyCreditorFinancialAccountInfo {
-                account: PayeePartyCreditorFinancialAccount {
-                    ibanid: None,
+            .payee_financial_account_info
+            .get_or_insert(PayeeFinancialAccountInfo {
+                account: PayeeFinancialAccount {
+                    iban_id: None,
                     account_name: None,
                     proprietary_id: None,
                 },
-                institution: None,
+                payee_financial_institution_bic_id: None,
             });
-        info.institution = Some(PayeeSpecifiedCreditorFinancialInstitution { bicid });
+        info.payee_financial_institution_bic_id =
+                Some(PayeeFinancialInstitutionBICID { bic_id });
         self
     }
 

@@ -109,18 +109,6 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
                 error_text += "Occurrence date not set\n";
             }
 
-            if self.payer_financial_account_ibanid.is_none() {
-                error_text += "Payer financial account IBAN not set\n";
-            }
-
-            if self.payee_account_ibanid.is_none()
-                && self
-                    .payee_party_creditor_financial_account_info
-                    .is_none()
-            {
-                error_text += "Payee account IBAN not set\n";
-            }
-
             for applicable_trade_tax_checker in &self.applicable_trade_tax {
                 if applicable_trade_tax_checker.calculated_amount.is_none() {
                     error_text += "Applicable trade tax: Calculated amount not set\n";
