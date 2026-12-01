@@ -61,6 +61,11 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         {
             error_text += "Document-level allowances and charges require Basic Without Lines or higher\n";
         }
+        if specification_level < SpecificationLevel::BasicWithoutLines
+            && self.monetary_summation.total_prepaid_amount.is_some()
+        {
+            error_text += "Total prepaid amount requires Basic Without Lines or higher\n";
+        }
 
         let card_selected = matches!(
             self.specified_trade_settlement_payment_means_type_code,

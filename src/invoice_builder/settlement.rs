@@ -241,9 +241,15 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         self
     }
 
+    /// Amount paid in advance (BT-113). Requires Basic Without Lines or higher.
+    pub fn set_monetary_summation_total_prepaid_amount(&mut self, amount: f64) -> &mut Self {
+        self.monetary_summation.total_prepaid_amount = Some(amount);
+        self
+    }
+
     /// Outstanding amount that we ask for with this invoice. Gross invoice amount reduced by any previous payments
     ///
-    /// BT-112
+    /// BT-115
     pub fn set_monetary_summation_due_payable_amount(&mut self, amount: f64) -> &mut Self {
         self.monetary_summation.due_payable_amount = Some(amount);
         self

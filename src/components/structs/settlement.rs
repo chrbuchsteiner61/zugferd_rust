@@ -192,6 +192,13 @@ pub struct SpecifiedTradeSettlementHeaderMonetarySummation {
     /// `BT-112`: The total amount of the Invoice with VAT.
     #[serde(rename = "ram:GrandTotalAmount", serialize_with = "format_f64_option")]
     pub grand_total_amount: Option<f64>,
+    /// `BT-113`: The sum of amounts paid in advance.
+    #[serde(
+        rename = "ram:TotalPrepaidAmount",
+        serialize_with = "format_f64_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub total_prepaid_amount: Option<f64>,
     /// `BT-115`: The outstanding amount that is requested to be paid.
     #[serde(rename = "ram:DuePayableAmount", serialize_with = "format_f64_option")]
     pub due_payable_amount: Option<f64>,

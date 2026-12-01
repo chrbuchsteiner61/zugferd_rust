@@ -289,6 +289,31 @@ fn basic_validates_against_xsd() {
 }
 
 #[test]
+fn prepaid_amount_is_serialized_for_supported_profiles() {
+    for (level, schema) in [
+        (SpecificationLevel::BasicWithoutLines, "BASICWL"),
+        (SpecificationLevel::Basic, "BASIC"),
+        (SpecificationLevel::En16931, "EN16931"),
+    ] {
+        let mut builder = builder_for(level);
+        builder.set_monetary_summation_total_prepaid_amount(50.0);
+        let xml = builder.to_xml_string(level).expect("invoice should build");
+        assert!(xml.contains("<ram:TotalPrepaidAmount>50.00</ram:TotalPrepaidAmount>"));
+        assert!(xml.contains("<ram:GrandTotalAmount>119.00</ram:GrandTotalAmount>"));
+        assert!(xml.contains("<ram:DuePayableAmount>69.00</ram:DuePayableAmount>"));
+        validate(&xml, schema);
+    }
+}
+
+#[test]
+fn prepaid_amount_is_rejected_for_minimum() {
+    let mut builder = builder_for(SpecificationLevel::Minimum);
+    builder.set_monetary_summation_total_prepaid_amount(50.0);
+    let error = builder.to_xml_string(SpecificationLevel::Minimum).unwrap_err();
+    assert!(error.contains("Total prepaid amount requires Basic Without Lines or higher"));
+}
+
+#[test]
 fn en16931_allowances_and_charges_validate_against_xsd() {
     let level = SpecificationLevel::En16931;
     let mut builder = builder_for(level);

@@ -83,8 +83,12 @@ invoice_builder
     .set_monetary_summation_tax_basis_total_amount(sum_net)
     .set_monetary_summation_tax_total_amount(tax)
     .set_monetary_summation_grand_total_amount(sum_gross)
+    .set_monetary_summation_total_prepaid_amount(customer_paid_already)
     .set_monetary_summation_due_payable_amount(sum_gross - customer_paid_already);
 ~~~
+
+The paid amount requires the Basic WL profile or higher; it is not supported
+in the Minimum profile.
 
 After setting the required EN 16931 data and adding invoice lines, set
 additional fields on the builder:

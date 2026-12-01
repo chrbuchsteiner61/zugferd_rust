@@ -69,6 +69,7 @@ fn main() {
 
     //Setting further data
     //Basic WL
+    invoice_builder.set_monetary_summation_total_prepaid_amount(customer_paid_already);
     invoice_builder.set_invoice_notes(vec!["Note 1", "Very important note 2"]);
 
     invoice_builder
@@ -82,7 +83,8 @@ fn main() {
         .set_buyers_postal_trade_address_line_one("Main street")
         .set_buyers_postal_trade_address_line_two("Near pizzeria")
         .set_buyers_postal_trade_address_postcode_code("777777")
-        .set_buyers_postal_trade_address_city_name("Springfield");
+        .set_buyers_postal_trade_address_city_name("Springfield")
+        .set_buyers_postal_trade_address_country_code(CountryCode::UnitedStates);
 
     invoice_builder.set_occurrence_date(chrono::NaiveDate::from_ymd_opt(2024, 7, 6).unwrap());
 
@@ -141,17 +143,17 @@ fn main() {
         },
         specified_line_trade_settlement: SpecifiedLineTradeSettlement {
             applicable_trade_tax: ApplicableTradeTax {
-                calculated_amount: Some(19.0),
+                calculated_amount: None,
                 type_code: "VAT",
                 category_code: zugferd::VATCategoryCode::StandardRate,
-                basis_amount: Some(100.0),
+                basis_amount: None,
                 rate_applicable_percent: Some(19.0),
                 exemption_reason: None,
                 exemption_reason_code: None,
             },
             specified_trade_settlement_line_monetary_summation:
                 SpecifiedTradeSettlementLineMonetarySummation {
-                    line_total_amount: 119.0,
+                    line_total_amount: 100.0,
                 },
             specified_trade_allowance_charge: Vec::new(),
         },
@@ -168,7 +170,7 @@ fn main() {
                 scheme_id: IdentifierSchemeCode::GTIN,
             }),
             name: "Product 2",
-            description: Some("This is an interesting second product."),
+            description: None,
         },
         specified_line_trade_agreement: SpecifiedLineTradeAgreement {
             gross_price_product_trade_price: None,
@@ -182,12 +184,12 @@ fn main() {
         },
         specified_line_trade_settlement: SpecifiedLineTradeSettlement {
             applicable_trade_tax: ApplicableTradeTax {
-                calculated_amount: Some(0.0),
+                calculated_amount: None,
                 type_code: "VAT",
                 category_code: zugferd::VATCategoryCode::ExemptFromTax,
-                basis_amount: Some(44.0),
+                basis_amount: None,
                 rate_applicable_percent: Some(0.0),
-                exemption_reason: Some("Tax-exempt service"),
+                exemption_reason: None,
                 exemption_reason_code: None,
             },
             specified_trade_settlement_line_monetary_summation:
