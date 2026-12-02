@@ -69,6 +69,7 @@ fn main() {
 
     //Setting further data
     //Basic WL
+    invoice_builder.set_monetary_summation_total_prepaid_amount(customer_paid_already);
     invoice_builder.set_invoice_notes(vec!["Note 1", "Very important note 2"]);
 
     invoice_builder

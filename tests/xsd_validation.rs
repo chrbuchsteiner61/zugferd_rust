@@ -230,7 +230,7 @@ fn builder_for(level: SpecificationLevel) -> InvoiceBuilder<'static> {
         .set_monetary_summation_tax_basis_total_amount(net)
         .set_monetary_summation_tax_total_amount(tax)
         .set_monetary_summation_grand_total_amount(gross)
-        .set_monetary_summation_due_payable_amount(gross - 50.0);
+        .set_monetary_summation_due_payable_amount(gross);
 
     if level >= SpecificationLevel::BasicWithoutLines {
         b.set_invoice_notes(vec!["Note 1"])
@@ -296,7 +296,9 @@ fn prepaid_amount_is_serialized_for_supported_profiles() {
         (SpecificationLevel::En16931, "EN16931"),
     ] {
         let mut builder = builder_for(level);
-        builder.set_monetary_summation_total_prepaid_amount(50.0);
+        builder
+            .set_monetary_summation_total_prepaid_amount(50.0)
+            .set_monetary_summation_due_payable_amount(69.0);
         let xml = builder.to_xml_string(level).expect("invoice should build");
         assert!(xml.contains("<ram:TotalPrepaidAmount>50.00</ram:TotalPrepaidAmount>"));
         assert!(xml.contains("<ram:GrandTotalAmount>119.00</ram:GrandTotalAmount>"));
@@ -308,6 +310,12 @@ fn prepaid_amount_is_serialized_for_supported_profiles() {
 #[test]
 fn due_payable_amount_must_match_prepaid_amount() {
     let mut builder = builder_for(SpecificationLevel::BasicWithoutLines);
+    builder.set_monetary_summation_due_payable_amount(69.0);
+    let error = builder
+        .all_fields_are_set(SpecificationLevel::BasicWithoutLines)
+        .unwrap_err();
+    assert!(error.contains("Amount due for payment (BT-115)"));
+
     builder
         .set_monetary_summation_total_prepaid_amount(50.0)
         .set_monetary_summation_due_payable_amount(69.25);
