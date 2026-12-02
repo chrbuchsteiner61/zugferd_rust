@@ -1,9 +1,9 @@
 use super::InvoiceBuilder;
 use crate::components::enums::currency_code::CurrencyCode;
 use crate::components::structs::{
-    FinancialCard, PayeeFinancialAccount,
-    PayeeFinancialAccountInfo, PayeeFinancialInstitutionBICID,
-    TradeAllowanceCharge, TaxPoint, SpecifiedTradeAllowanceCharge, TaxTotalAmount,
+    FinancialCard, PayeeFinancialAccount, PayeeFinancialAccountInfo,
+    PayeeFinancialInstitutionBICID, SpecifiedTradeAllowanceCharge, TaxPoint, TaxTotalAmount,
+    TradeAllowanceCharge,
 };
 
 impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
@@ -17,7 +17,10 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         self
     }
 
-    pub fn add_document_charge(&mut self, charge: TradeAllowanceCharge<'invoice_builder>) -> &mut Self {
+    pub fn add_document_charge(
+        &mut self,
+        charge: TradeAllowanceCharge<'invoice_builder>,
+    ) -> &mut Self {
         self.document_charges.push(charge);
         self
     }
@@ -46,7 +49,7 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         self.specified_trade_settlement_payment_means_type_code = Some(type_code);
         self
     }
-    
+
     pub fn set_specified_trade_settlement_payment_means_information(
         &mut self,
         information: &'invoice_builder str,
@@ -56,16 +59,13 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
     }
 
     /// Sets the required card identifier when card payment details are provided.
-    pub fn set_financial_card_id(
-        &mut self,
-        card_id: &'invoice_builder str,
-    ) -> &mut Self {
-        let card = self.applicable_settlement_financial_card.get_or_insert(
-            FinancialCard {
+    pub fn set_financial_card_id(&mut self, card_id: &'invoice_builder str) -> &mut Self {
+        let card = self
+            .applicable_settlement_financial_card
+            .get_or_insert(FinancialCard {
                 id: card_id,
                 cardholder_name: None,
-            },
-        );
+            });
         card.id = card_id;
         self
     }
@@ -75,22 +75,21 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         &mut self,
         cardholder_name: &'invoice_builder str,
     ) -> &mut Self {
-        let card: &mut FinancialCard<'invoice_builder> = self.applicable_settlement_financial_card.get_or_insert(
-            FinancialCard {
+        let card: &mut FinancialCard<'invoice_builder> = self
+            .applicable_settlement_financial_card
+            .get_or_insert(FinancialCard {
                 id: "",
                 cardholder_name: None,
-            },
-        );
+            });
         card.cardholder_name = Some(cardholder_name);
         self
-    }       
+    }
 
     pub fn set_payer_financial_account_ibanid(
         &mut self,
         iban_id: &'invoice_builder str,
     ) -> &mut Self {
-        self.payer_financial_account_ibanid =
-            (!iban_id.trim().is_empty()).then_some(iban_id);
+        self.payer_financial_account_ibanid = (!iban_id.trim().is_empty()).then_some(iban_id);
         self
     }
 
@@ -101,10 +100,7 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         self.set_payee_ibanid(ibanid)
     }
 
-    pub fn set_payee_ibanid(
-        &mut self,
-        ibanid: &'invoice_builder str,
-    ) -> &mut Self {
+    pub fn set_payee_ibanid(&mut self, ibanid: &'invoice_builder str) -> &mut Self {
         self.payee_financial_account_ibanid = (!ibanid.trim().is_empty()).then_some(ibanid);
         if ibanid.trim().is_empty() {
             if let Some(info) = self.payee_financial_account_info.as_mut() {
@@ -126,10 +122,7 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         self
     }
 
-    pub fn set_payee_account_name(
-        &mut self,
-        account_name: &'invoice_builder str,
-    ) -> &mut Self {
+    pub fn set_payee_account_name(&mut self, account_name: &'invoice_builder str) -> &mut Self {
         let info = self
             .payee_financial_account_info
             .get_or_insert(PayeeFinancialAccountInfo {
@@ -162,10 +155,7 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         self
     }
 
-    pub fn set_payee_creditor_bic_id(
-        &mut self,
-        bic_id: &'invoice_builder str,
-    ) -> &mut Self {
+    pub fn set_payee_creditor_bic_id(&mut self, bic_id: &'invoice_builder str) -> &mut Self {
         self.set_payee_financial_institution_bic_id(bic_id)
     }
 
@@ -183,11 +173,9 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
                 },
                 payee_financial_institution_bic_id: None,
             });
-        info.payee_financial_institution_bic_id =
-                Some(PayeeFinancialInstitutionBICID { bic_id });
+        info.payee_financial_institution_bic_id = Some(PayeeFinancialInstitutionBICID { bic_id });
         self
     }
-
 
     /// Sum of all net amounts
     ///

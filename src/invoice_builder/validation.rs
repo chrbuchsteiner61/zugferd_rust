@@ -59,14 +59,14 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         if specification_level < SpecificationLevel::BasicWithoutLines
             && !self.specified_trade_allowance_charge.is_empty()
         {
-            error_text += "Document-level allowances and charges require Basic Without Lines or higher\n";
+            error_text +=
+                "Document-level allowances and charges require Basic Without Lines or higher\n";
         }
         if specification_level < SpecificationLevel::BasicWithoutLines
             && self.monetary_summation.total_prepaid_amount.is_some()
         {
             error_text += "Total prepaid amount requires Basic Without Lines or higher\n";
         }
-
         let card_selected = matches!(
             self.specified_trade_settlement_payment_means_type_code,
             Some("48" | "54" | "55")
@@ -152,6 +152,17 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
             if self.monetary_summation.allowance_total_amount.is_none() {
                 error_text += "Specified trade settlement monetary summation: Allowance total amount not set\n";
             }
+
+            if let (Some(grand_total), Some(due_payable)) = (
+                self.monetary_summation.grand_total_amount,
+                self.monetary_summation.due_payable_amount,
+            ) {
+                let prepaid = self.monetary_summation.total_prepaid_amount.unwrap_or(0.0);
+                let rounding = 0.0;
+                if (due_payable - (grand_total - prepaid + rounding)).abs() > 0.01 {
+                    error_text += "Amount due for payment (BT-115) must equal Invoice total amount with VAT (BT-112) minus Paid amount (BT-113) plus Rounding amount (BT-114)\n";
+                }
+            }
         }
 
         if specification_level >= SpecificationLevel::Basic
@@ -160,11 +171,10 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
             error_text += "No included supply chain trade line items set\n";
         }
 
-if specification_level >= SpecificationLevel::En16931 {
-    
-    //no additional mandatory fields for En16931 beyond what has already been checked
-        
-}
+        if specification_level >= SpecificationLevel::En16931 {
+
+            //no additional mandatory fields for En16931 beyond what has already been checked
+        }
 
         if specification_level >= SpecificationLevel::Extended {
             if self.buyer_reference.is_none() {

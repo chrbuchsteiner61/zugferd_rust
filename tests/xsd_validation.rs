@@ -306,10 +306,25 @@ fn prepaid_amount_is_serialized_for_supported_profiles() {
 }
 
 #[test]
+fn due_payable_amount_must_match_prepaid_amount() {
+    let mut builder = builder_for(SpecificationLevel::BasicWithoutLines);
+    builder
+        .set_monetary_summation_total_prepaid_amount(50.0)
+        .set_monetary_summation_due_payable_amount(69.25);
+
+    let error = builder
+        .all_fields_are_set(SpecificationLevel::BasicWithoutLines)
+        .unwrap_err();
+    assert!(error.contains("Amount due for payment (BT-115)"));
+}
+
+#[test]
 fn prepaid_amount_is_rejected_for_minimum() {
     let mut builder = builder_for(SpecificationLevel::Minimum);
     builder.set_monetary_summation_total_prepaid_amount(50.0);
-    let error = builder.to_xml_string(SpecificationLevel::Minimum).unwrap_err();
+    let error = builder
+        .to_xml_string(SpecificationLevel::Minimum)
+        .unwrap_err();
     assert!(error.contains("Total prepaid amount requires Basic Without Lines or higher"));
 }
 

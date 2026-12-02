@@ -339,10 +339,14 @@ fn br_co_16(invoice: &Invoice) -> Result<(), BusinessRuleViolation> {
         .specified_trade_settlement_header_monetary_summation
         .grand_total_amount
         .check(rule, "BT-112")?;
-    // TODO: neither exists so far
-    // let bt_113 = invoice.supply_chain_trade_transaction.applicable_header_trade_settlement.specified_trade_settlement_header_monetary_summation.paid_amount.unwrap_or(0.0);
-    // let bt_114 = invoice.supply_chain_trade_transaction.applicable_header_trade_settlement.specified_trade_settlement_header_monetary_summation.rounding_amount.unwrap_or(0.0);
-    let bt_113 = 0.0;
+    let bt_113 = invoice
+        .supply_chain_trade_transaction
+        .applicable_header_trade_settlement
+        .specified_trade_settlement_header_monetary_summation
+        .total_prepaid_amount
+        .unwrap_or(0.0);
+    // Rounding amount (BT-114) is not represented by this data model or the
+    // ZUGFeRD XSD, so the formula uses zero for that term.
     let bt_114 = 0.0;
     let bt_115 = invoice
         .supply_chain_trade_transaction
