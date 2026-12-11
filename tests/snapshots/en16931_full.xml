@@ -265,6 +265,7 @@
 </ram:CategoryTradeTax>
 </ram:SpecifiedTradeAllowanceCharge>
 <ram:SpecifiedTradePaymentTerms>
+<ram:Description>Payment terms</ram:Description>
 <ram:DueDateDateTime>
 <udt:DateTimeString format="102">20250412</udt:DateTimeString>
 </ram:DueDateDateTime>

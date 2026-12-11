@@ -34,7 +34,7 @@ use zugferd::{
     InvoiceBuilder, InvoiceTypeCode, NetPriceProductTradePrice, SpecificationLevel,
     SpecifiedLineTradeAgreement, SpecifiedLineTradeAllowanceCharge, SpecifiedLineTradeDelivery,
     SpecifiedLineTradeSettlement, SpecifiedTradeAllowanceCharge, SpecifiedTradeProduct,
-    SpecifiedTradeSettlementLineMonetarySummation, VATCategoryCode,
+    SpecifiedTradeSettlementLineMonetarySummation, TradeAllowanceChargeReasonCode, VATCategoryCode,
 };
 
 fn date(y: i32, m: u32, d: u32) -> chrono::NaiveDate {
@@ -315,6 +315,11 @@ fn line_item(
             included_note: None,
         },
         specified_trade_product: SpecifiedTradeProduct {
+            seller_assigned_id: None,
+            buyer_assigned_id: None,
+            characteristics: Vec::new(),
+            classifications: Vec::new(),
+            origin_country: None,
             global_id: Some(GlobalID {
                 value: gtin,
                 scheme_id: IdentifierSchemeCode::GTIN,
@@ -323,6 +328,7 @@ fn line_item(
             description: None,
         },
         specified_line_trade_agreement: SpecifiedLineTradeAgreement {
+            buyer_order_line_id: None,
             gross_price_product_trade_price: None,
             net_price_product_trade_price: NetPriceProductTradePrice {
                 charge_amount: net_price,
@@ -335,7 +341,11 @@ fn line_item(
             },
         },
         specified_line_trade_settlement: SpecifiedLineTradeSettlement {
+            billing_period: None,
+            object_reference: None,
+            buyer_accounting_reference: None,
             applicable_trade_tax: ApplicableTradeTax {
+                tax_point: None,
                 calculated_amount: Some(tax),
                 type_code: "VAT",
                 category_code: VATCategoryCode::StandardRate,
@@ -355,6 +365,20 @@ fn line_item(
 
 /// Builds an invoice carrying only the data its profile asks for.
 fn builder_for(level: SpecificationLevel) -> InvoiceBuilder<'static> {
+    let mut b = builder_for_without_lines(level);
+    if level >= SpecificationLevel::Basic {
+        b.add_supply_chain_trade_line_item(line_item(
+            "1",
+            "1234567890123",
+            "Product 1",
+            100.0,
+            1.0,
+        ));
+    }
+    b
+}
+
+fn builder_for_without_lines(level: SpecificationLevel) -> InvoiceBuilder<'static> {
     let net = 100.0;
     let tax = net * 0.19;
     let gross = net + tax;
@@ -391,6 +415,7 @@ fn builder_for(level: SpecificationLevel) -> InvoiceBuilder<'static> {
             .set_payer_financial_account_ibanid("DE89370400440532013000")
             .set_payee_ibanid("DE02120300000000202051")
             .add_applicable_trade_tax(ApplicableTradeTax {
+                tax_point: None,
                 basis_amount: Some(net),
                 calculated_amount: Some(tax),
                 rate_applicable_percent: Some(19.0),
@@ -400,15 +425,6 @@ fn builder_for(level: SpecificationLevel) -> InvoiceBuilder<'static> {
             .set_monetary_summation_line_total_amount(net)
             .set_monetary_summation_charge_total_amount(0.0)
             .set_monetary_summation_allowance_total_amount(0.0);
-    }
-    if level >= SpecificationLevel::Basic {
-        b.add_supply_chain_trade_line_item(line_item(
-            "1",
-            "1234567890123",
-            "Product 1",
-            100.0,
-            1.0,
-        ));
     }
     b
 }
@@ -489,7 +505,7 @@ fn prepaid_amount_is_serialized_with_additional_details() {
     with_builder_field.set_seller_region("Bavaria");
     for invoice in [
         with_builder_field.build(level),
-        prepaid_builder().build_with_details(Default::default()),
+        prepaid_builder().build(level),
     ] {
         let xml = invoice
             .and_then(|invoice| invoice.to_xml_string())
@@ -533,7 +549,13 @@ fn en16931_allowances_and_charges_validate_against_xsd() {
     let level = SpecificationLevel::En16931;
     let mut builder = builder_for(level);
     for (indicator, reason, reason_code) in [
-        (false, "Discount", Some(AllowanceChargeReasonCode::Discount)),
+        (
+            false,
+            "Discount",
+            Some(TradeAllowanceChargeReasonCode::Allowance(
+                AllowanceChargeReasonCode::Discount,
+            )),
+        ),
         (true, "Surcharge", None),
     ] {
         builder.add_specified_trade_allowance_charge(SpecifiedTradeAllowanceCharge {
@@ -559,7 +581,9 @@ fn en16931_allowances_and_charges_validate_against_xsd() {
             calculation_percent: Some(5.0),
             basis_amount: Some(100.0),
             actual_amount: 5.0,
-            reason_code: Some(AllowanceChargeReasonCode::Discount),
+            reason_code: Some(TradeAllowanceChargeReasonCode::Allowance(
+                AllowanceChargeReasonCode::Discount,
+            )),
             reason: Some("Discount"),
         });
     builder.add_supply_chain_trade_line_item(line);
@@ -621,63 +645,90 @@ fn minimum_rejects_document_allowances() {
 #[test]
 fn extended_en16931_fields_are_emitted_and_schema_valid() {
     use zugferd::{
-        AdditionalInvoiceDetails, DocumentAttachment, InvoiceLineDetails, ObjectReference,
-        PostalAddressDetails, PostalTradeAddress, ProductCharacteristic, ProductClassification,
-        ProjectReference, ShipTo, SupportingDocument, TaxPoint, TaxRepresentative, TaxTotalAmount,
-        TradeAllowanceCharge, TradeAllowanceChargeReasonCode, TradeContact,
+        BillingSpecifiedPeriod, DocumentAttachment, ObjectReference, PostalTradeAddress,
+        ProductCharacteristic, ProductClassification, ProjectReference, ShipTo, SupportingDocument,
+        TaxPoint, TaxRepresentative, TaxTotalAmount, TradeContact,
     };
 
-    let address = || PostalAddressDetails {
-        address: PostalTradeAddress {
-            postcode_code: Some("12345"),
-            line_one: Some("First"),
-            line_two: Some("Second"),
-            line_three: Some("Third"),
-            city_name: Some("Berlin"),
-            country_id: CountryCode::Germany,
-        },
+    let address = || PostalTradeAddress {
+        postcode_code: Some("12345"),
+        line_one: Some("First"),
+        line_two: Some("Second"),
+        line_three: Some("Third"),
+        city_name: Some("Berlin"),
+        country_id: CountryCode::Germany,
         region: Some("Berlin"),
     };
-    let charge = |category_trade_tax| TradeAllowanceCharge {
-        charge: true,
+    let charge_code = Some(TradeAllowanceChargeReasonCode::Charge(
+        ChargeCode::Advertising,
+    ));
+    let mut builder = builder_for_without_lines(SpecificationLevel::En16931);
+    let mut line = line_item("1", "1234567890123", "Product 1", 100.0, 1.0);
+    let product = &mut line.specified_trade_product;
+    product.seller_assigned_id = Some("SELLER-ITEM");
+    product.buyer_assigned_id = Some("BUYER-ITEM");
+    product.origin_country = Some(CountryCode::France);
+    product.classifications = vec![ProductClassification {
+        code: "1234",
+        list_id: "STI",
+        list_version_id: Some("1"),
+    }];
+    product.characteristics = vec![ProductCharacteristic {
+        name: "Colour",
+        value: "Blue",
+    }];
+    line.specified_line_trade_agreement.buyer_order_line_id = Some("ORDER-LINE");
+    let settlement = &mut line.specified_line_trade_settlement;
+    settlement.object_reference = Some(ObjectReference {
+        id: "LINE-OBJECT",
+        scheme_id: Some("ABT"),
+    });
+    settlement.billing_period = Some(BillingSpecifiedPeriod {
+        start: Some(date(2024, 8, 1)),
+        end: Some(date(2024, 8, 31)),
+    });
+    settlement.specified_trade_allowance_charge = vec![SpecifiedLineTradeAllowanceCharge {
+        charge_indicator: ChargeIndicator { indicator: true },
         calculation_percent: Some(5.0),
         basis_amount: Some(100.0),
         actual_amount: 5.0,
-        reason_code: Some(TradeAllowanceChargeReasonCode::Charge(
-            ChargeCode::Advertising,
-        )),
+        reason_code: charge_code,
         reason: Some("Advertising"),
-        category_trade_tax,
-    };
-    let details = AdditionalInvoiceDetails {
-        seller_description: Some("Legal information"),
-        seller_contact: Some(TradeContact {
+    }];
+    settlement.buyer_accounting_reference = Some("ACCOUNT-1");
+    builder.add_supply_chain_trade_line_item(line);
+    set_totals(&mut builder, 100.0, 0.0, 5.0, 19.95);
+    builder
+        .set_sellers_postal_trade_address_line_three("Seller third line")
+        .set_buyers_postal_trade_address_line_three("Buyer third line")
+        .set_sellers_description("Legal information")
+        .set_seller_contact(TradeContact {
             person_name: Some("Seller contact"),
             telephone: Some("123456"),
             email: Some("seller@example.org"),
             ..Default::default()
-        }),
-        buyer_contact: Some(TradeContact {
+        })
+        .set_buyer_contact(TradeContact {
             department_name: Some("Purchasing"),
             telephone: Some("987654"),
             email: Some("buyer@example.org"),
             ..Default::default()
-        }),
-        seller_region: Some("Bavaria"),
-        buyer_region: Some("Hesse"),
-        tax_representative: Some(TaxRepresentative {
+        })
+        .set_seller_region("Bavaria")
+        .set_buyer_region("Hesse")
+        .set_tax_representative(TaxRepresentative {
             name: "Tax representative",
             vat_id: "DE222222222",
             address: address(),
-        }),
-        ship_to: Some(ShipTo { address: address() }),
-        seller_order_reference: Some("SALES-1"),
-        tender_reference: Some("TENDER-1"),
-        object_reference: Some(ObjectReference {
+        })
+        .set_ship_to(ShipTo { address: address() })
+        .set_seller_order_reference("SALES-1")
+        .set_tender_reference("TENDER-1")
+        .set_object_reference(ObjectReference {
             id: "OBJECT-1",
             scheme_id: Some("ABT"),
-        }),
-        supporting_documents: vec![SupportingDocument {
+        })
+        .add_supporting_document(SupportingDocument {
             id: "DOC-1",
             description: Some("Attachment"),
             uri: Some("https://example.org/doc"),
@@ -686,53 +737,29 @@ fn extended_en16931_fields_are_emitted_and_schema_valid() {
                 mime_code: "text/csv",
                 filename: "doc.csv",
             }),
-        }],
-        project: Some(ProjectReference {
+        })
+        .set_project(ProjectReference {
             id: "PROJECT-1",
             name: "Project",
-        }),
-        receiving_advice_reference: Some("RECEIPT-1"),
-        accounting_currency_tax: Some(TaxTotalAmount::new(CurrencyCode::SwissFranc, 18.0)),
-        tax_point: Some(TaxPoint::Date(date(2024, 8, 1))),
-        document_charges: vec![charge(Some(CategoryTradeTax {
-            type_code: "VAT",
-            category_code: VATCategoryCode::StandardRate,
-            rate_applicable_percent: Some(19.0),
-        }))],
-        line_details: vec![InvoiceLineDetails {
-            seller_assigned_id: Some("SELLER-ITEM"),
-            buyer_assigned_id: Some("BUYER-ITEM"),
-            origin_country: Some(CountryCode::France),
-            classifications: vec![ProductClassification {
-                code: "1234",
-                list_id: "STI",
-                list_version_id: Some("1"),
-            }],
-            characteristics: vec![ProductCharacteristic {
-                name: "Colour",
-                value: "Blue",
-            }],
-            buyer_order_line_id: Some("ORDER-LINE"),
-            object_reference: Some(ObjectReference {
-                id: "LINE-OBJECT",
-                scheme_id: Some("ABT"),
-            }),
-            period_start: Some(date(2024, 8, 1)),
-            period_end: Some(date(2024, 8, 31)),
-            charges: vec![charge(None)],
-            buyer_accounting_reference: Some("ACCOUNT-1"),
-        }],
-    };
-    let mut builder = builder_for(SpecificationLevel::En16931);
-    set_totals(&mut builder, 100.0, 0.0, 5.0, 19.95);
-    builder
-        .set_sellers_postal_trade_address_line_three("Seller third line")
-        .set_buyers_postal_trade_address_line_three("Buyer third line");
-    let xml = builder
-        .build_with_details(details.clone())
-        .unwrap()
-        .to_xml_string()
-        .unwrap();
+        })
+        .set_receiving_advice_reference("RECEIPT-1")
+        .set_accounting_currency_tax(TaxTotalAmount::new(CurrencyCode::SwissFranc, 18.0))
+        .set_tax_point(TaxPoint::Date(date(2024, 8, 1)))
+        .add_specified_trade_allowance_charge(SpecifiedTradeAllowanceCharge {
+            charge_indicator: ChargeIndicator { indicator: true },
+            calculation_percent: Some(5.0),
+            basis_amount: Some(100.0),
+            actual_amount: 5.0,
+            reason_code: charge_code,
+            reason: Some("Advertising"),
+            category_trade_tax: CategoryTradeTax {
+                type_code: "VAT",
+                category_code: VATCategoryCode::StandardRate,
+                rate_applicable_percent: Some(19.0),
+            },
+        });
+    let invoice = builder.build(SpecificationLevel::En16931).unwrap();
+    let xml = invoice.to_xml_string().unwrap();
     for expected in [
         "<ram:Description>Legal information</ram:Description>",
         "<ram:PersonName>Seller contact</ram:PersonName>",
@@ -792,44 +819,11 @@ fn extended_en16931_fields_are_emitted_and_schema_valid() {
         2
     );
     validate(&xml, "EN16931");
-
-    builder
-        .set_sellers_description(details.seller_description.unwrap())
-        .set_seller_contact(details.seller_contact.unwrap())
-        .set_buyer_contact(details.buyer_contact.unwrap())
-        .set_seller_region(details.seller_region.unwrap())
-        .set_buyer_region(details.buyer_region.unwrap())
-        .set_tax_representative(details.tax_representative.unwrap())
-        .set_ship_to(details.ship_to.unwrap())
-        .set_seller_order_reference(details.seller_order_reference.unwrap())
-        .set_tender_reference(details.tender_reference.unwrap())
-        .set_object_reference(details.object_reference.unwrap())
-        .set_project(details.project.unwrap())
-        .set_receiving_advice_reference(details.receiving_advice_reference.unwrap())
-        .set_accounting_currency_tax(details.accounting_currency_tax.unwrap())
-        .set_tax_point(details.tax_point.unwrap())
-        .set_line_details(details.line_details);
-    for document in details.supporting_documents {
-        builder.add_supporting_document(document);
-    }
-    for charge in details.document_charges {
-        builder.add_document_charge(charge);
-    }
-    let invoice = builder.build(SpecificationLevel::En16931).unwrap();
-    assert_eq!(xml, invoice.to_xml_string().unwrap());
     assert_eq!(
         xml,
         builder
             .clone()
             .to_xml_string(SpecificationLevel::En16931)
-            .unwrap()
-    );
-    assert_eq!(
-        xml,
-        builder
-            .build_with_details(AdditionalInvoiceDetails::default())
-            .unwrap()
-            .to_xml_string()
             .unwrap()
     );
     assert_eq!(
@@ -840,8 +834,8 @@ fn extended_en16931_fields_are_emitted_and_schema_valid() {
 }
 
 #[test]
-fn builder_reports_profile_and_post_build_line_mismatches() {
-    use zugferd::{AdditionalInvoiceDetails, InvoiceLineDetails, ProjectReference};
+fn profile_is_checked_on_build_and_on_serialization() {
+    use zugferd::ProjectReference;
     let mut builder = builder_for(SpecificationLevel::En16931);
     builder.set_project(ProjectReference {
         id: "P",
@@ -851,33 +845,12 @@ fn builder_reports_profile_and_post_build_line_mismatches() {
         .build(SpecificationLevel::Basic)
         .unwrap_err()
         .contains("require the EN 16931 or XRechnung profile"));
-    let duplicate = AdditionalInvoiceDetails {
-        project: Some(ProjectReference {
-            id: "Q",
-            name: "Other project",
-        }),
-        ..Default::default()
-    };
-    assert!(builder
-        .build_with_details(duplicate)
-        .unwrap_err()
-        .contains("project was supplied twice"));
-    builder.set_line_details(vec![InvoiceLineDetails::default()]);
     let mut invoice = builder.build(SpecificationLevel::En16931).unwrap();
     invoice.context.guideline.id = SpecificationLevel::Minimum;
     assert!(invoice
         .to_xml_string()
         .unwrap_err()
         .contains("require the EN 16931 or XRechnung profile"));
-    invoice.context.guideline.id = SpecificationLevel::En16931;
-    invoice
-        .supply_chain_trade_transaction
-        .included_supply_chain_trade_line_items
-        .clear();
-    assert!(invoice
-        .to_xml_string()
-        .unwrap_err()
-        .contains("one entry per invoice line"));
 }
 
 #[test]
@@ -897,165 +870,105 @@ fn builder_includes_en16931_fields_for_xrechnung() {
 }
 
 #[test]
-fn extended_en16931_rejects_invalid_combinations() {
+fn en16931_rejects_invalid_values() {
     use zugferd::{
-        AdditionalInvoiceDetails, DocumentAttachment, InvoiceLineDetails, SupportingDocument,
-        TaxPoint, TaxTotalAmount, TradeAllowanceCharge, TradeAllowanceChargeReasonCode,
+        BillingSpecifiedPeriod, DocumentAttachment, SupportingDocument, TaxPoint, TaxTotalAmount,
     };
     let level = SpecificationLevel::En16931;
-    let mut builder = builder_for(level);
-    let details = AdditionalInvoiceDetails {
-        line_details: vec![InvoiceLineDetails::default(), InvoiceLineDetails::default()],
-        ..Default::default()
+    let error = |change: fn(&mut InvoiceBuilder<'static>)| {
+        let mut builder = builder_for_without_lines(level);
+        change(&mut builder);
+        builder.build(level).unwrap_err()
     };
-    assert!(builder
-        .build_with_details(details)
-        .unwrap_err()
-        .contains("one entry per invoice line"));
-    let details = AdditionalInvoiceDetails {
-        accounting_currency_tax: Some(TaxTotalAmount::new(CurrencyCode::Euro, 19.0)),
-        ..Default::default()
-    };
-    assert!(builder
-        .build_with_details(details)
-        .unwrap_err()
-        .contains("must differ"));
-    let mut details = AdditionalInvoiceDetails::default();
-    details.document_charges.push(TradeAllowanceCharge {
-        charge: true,
-        calculation_percent: None,
-        basis_amount: None,
-        actual_amount: 1.0,
-        reason_code: Some(TradeAllowanceChargeReasonCode::Allowance(
-            AllowanceChargeReasonCode::Discount,
-        )),
-        reason: None,
-        category_trade_tax: Some(CategoryTradeTax {
-            type_code: "VAT",
-            category_code: VATCategoryCode::StandardRate,
-            rate_applicable_percent: Some(19.0),
+    let rejected = [
+        error(|b| {
+            b.set_accounting_currency_tax(TaxTotalAmount::new(CurrencyCode::Euro, 19.0))
+                .add_supply_chain_trade_line_item(line_item("1", "1", "P", 100.0, 1.0));
         }),
-    });
-    assert!(builder
-        .build_with_details(details)
-        .unwrap_err()
-        .contains("reason code"));
-    let details = AdditionalInvoiceDetails {
-        tax_point: Some(TaxPoint::DateCode("3")),
-        ..Default::default()
-    };
-    assert!(builder
-        .build_with_details(details)
-        .unwrap_err()
-        .contains("5, 29, or 72"));
-    let details = AdditionalInvoiceDetails {
-        line_details: vec![InvoiceLineDetails {
-            period_start: Some(date(2024, 9, 1)),
-            period_end: Some(date(2024, 8, 1)),
-            ..Default::default()
-        }],
-        ..Default::default()
-    };
-    assert!(builder
-        .build_with_details(details)
-        .unwrap_err()
-        .contains("start must not be after"));
-    let details = AdditionalInvoiceDetails {
-        supporting_documents: vec![SupportingDocument {
-            id: "doc",
-            description: None,
-            uri: None,
-            attachment: Some(DocumentAttachment {
-                content: b"content",
-                mime_code: "text/plain",
-                filename: "doc.txt",
-            }),
-        }],
-        ..Default::default()
-    };
-    assert!(builder
-        .build_with_details(details)
-        .unwrap_err()
-        .contains("MIME code"));
+        error(|b| {
+            b.add_specified_trade_allowance_charge(SpecifiedTradeAllowanceCharge {
+                charge_indicator: ChargeIndicator { indicator: true },
+                calculation_percent: None,
+                basis_amount: None,
+                actual_amount: 1.0,
+                reason_code: Some(TradeAllowanceChargeReasonCode::Allowance(
+                    AllowanceChargeReasonCode::Discount,
+                )),
+                reason: None,
+                category_trade_tax: CategoryTradeTax {
+                    type_code: "VAT",
+                    category_code: VATCategoryCode::StandardRate,
+                    rate_applicable_percent: Some(19.0),
+                },
+            })
+            .add_supply_chain_trade_line_item(line_item("1", "1", "P", 100.0, 1.0));
+        }),
+        error(|b| {
+            b.set_tax_point(TaxPoint::DateCode("3"))
+                .add_supply_chain_trade_line_item(line_item("1", "1", "P", 100.0, 1.0));
+        }),
+        error(|b| {
+            let mut line = line_item("1", "1", "P", 100.0, 1.0);
+            line.specified_line_trade_settlement.billing_period = Some(BillingSpecifiedPeriod {
+                start: Some(date(2024, 9, 1)),
+                end: Some(date(2024, 8, 1)),
+            });
+            b.add_supply_chain_trade_line_item(line);
+        }),
+        error(|b| {
+            b.add_supporting_document(SupportingDocument {
+                id: "doc",
+                description: None,
+                uri: None,
+                attachment: Some(DocumentAttachment {
+                    content: b"content",
+                    mime_code: "text/plain",
+                    filename: "doc.txt",
+                }),
+            })
+            .add_supply_chain_trade_line_item(line_item("1", "1", "P", 100.0, 1.0));
+        }),
+    ];
+    for (error, expected) in rejected.iter().zip([
+        "must differ",
+        "reason code",
+        "5, 29, or 72",
+        "start must not be after",
+        "MIME code",
+    ]) {
+        assert!(error.contains(expected), "{expected}: {error}");
+    }
 }
 
 #[test]
-fn extended_en16931_line_details_follow_line_order() {
-    use zugferd::{AdditionalInvoiceDetails, InvoiceLineDetails};
+fn allowances_and_charges_share_one_list() {
     let mut builder = builder_for(SpecificationLevel::En16931);
-    builder.add_supply_chain_trade_line_item(line_item("2", "1234567890123", "Second", 10.0, 1.0));
-    set_totals(&mut builder, 110.0, 0.0, 0.0, 20.9);
-    let details = AdditionalInvoiceDetails {
-        line_details: vec![
-            InvoiceLineDetails {
-                seller_assigned_id: Some("FIRST"),
-                ..Default::default()
-            },
-            InvoiceLineDetails {
-                seller_assigned_id: Some("SECOND"),
-                ..Default::default()
-            },
-        ],
-        ..Default::default()
-    };
-    let xml = builder
-        .build_with_details(details)
-        .unwrap()
-        .to_xml_string()
-        .unwrap();
-    let lines: Vec<_> = xml
-        .split("<ram:IncludedSupplyChainTradeLineItem>")
-        .skip(1)
-        .map(|part| {
-            part.split("</ram:IncludedSupplyChainTradeLineItem>")
-                .next()
-                .unwrap()
-        })
-        .collect();
-    assert_eq!(lines.len(), 2);
-    assert!(lines[0].contains("<ram:SellerAssignedID>FIRST</ram:SellerAssignedID>"));
-    assert!(lines[1].contains("<ram:SellerAssignedID>SECOND</ram:SellerAssignedID>"));
-    validate(&xml, "EN16931");
-}
-
-#[test]
-fn extended_en16931_preserves_existing_and_new_allowances() {
-    use zugferd::{AdditionalInvoiceDetails, TradeAllowanceCharge, TradeAllowanceChargeReasonCode};
-    let mut builder = builder_for(SpecificationLevel::En16931);
-    let vat = CategoryTradeTax {
-        type_code: "VAT",
-        category_code: VATCategoryCode::StandardRate,
-        rate_applicable_percent: Some(19.0),
-    };
-    builder.add_specified_trade_allowance_charge(SpecifiedTradeAllowanceCharge {
-        charge_indicator: ChargeIndicator { indicator: false },
-        calculation_percent: None,
-        basis_amount: None,
-        actual_amount: 5.0,
-        reason_code: Some(AllowanceChargeReasonCode::Discount),
-        reason: None,
-        category_trade_tax: vat,
-    });
-    set_totals(&mut builder, 100.0, 5.0, 5.0, 19.0);
-    let details = AdditionalInvoiceDetails {
-        document_charges: vec![TradeAllowanceCharge {
-            charge: true,
+    for (indicator, reason_code) in [
+        (
+            false,
+            TradeAllowanceChargeReasonCode::Allowance(AllowanceChargeReasonCode::Discount),
+        ),
+        (
+            true,
+            TradeAllowanceChargeReasonCode::Charge(ChargeCode::Advertising),
+        ),
+    ] {
+        builder.add_specified_trade_allowance_charge(SpecifiedTradeAllowanceCharge {
+            charge_indicator: ChargeIndicator { indicator },
             calculation_percent: None,
             basis_amount: None,
             actual_amount: 5.0,
-            reason_code: Some(TradeAllowanceChargeReasonCode::Charge(
-                ChargeCode::Advertising,
-            )),
+            reason_code: Some(reason_code),
             reason: None,
-            category_trade_tax: Some(vat),
-        }],
-        ..Default::default()
-    };
-    let xml = builder
-        .build_with_details(details)
-        .unwrap()
-        .to_xml_string()
-        .unwrap();
+            category_trade_tax: CategoryTradeTax {
+                type_code: "VAT",
+                category_code: VATCategoryCode::StandardRate,
+                rate_applicable_percent: Some(19.0),
+            },
+        });
+    }
+    set_totals(&mut builder, 100.0, 5.0, 5.0, 19.0);
+    let xml = builder.to_xml_string(SpecificationLevel::En16931).unwrap();
     assert_eq!(
         xml.matches("<ram:SpecifiedTradeAllowanceCharge>").count(),
         2
@@ -1066,41 +979,17 @@ fn extended_en16931_preserves_existing_and_new_allowances() {
 }
 
 #[test]
-fn extended_en16931_without_details_preserves_existing_output() {
-    let level = SpecificationLevel::En16931;
-    let mut builder = builder_for(level);
-    let legacy = builder.build(level).unwrap().to_xml_string().unwrap();
-    let extended = builder
-        .build_with_details(zugferd::AdditionalInvoiceDetails::default())
-        .unwrap()
-        .to_xml_string()
-        .unwrap();
-    assert_eq!(legacy, extended);
-    validate(&extended, "EN16931");
-}
-
-#[test]
-fn extended_en16931_uses_existing_contact_setters_and_tax_point_code() {
-    use zugferd::{AdditionalInvoiceDetails, TaxPoint, TradeContact};
+fn contact_setters_and_tax_point_code() {
+    use zugferd::TaxPoint;
     let mut builder = builder_for(SpecificationLevel::En16931);
     builder
         .set_sellers_description("Company details")
         .set_sellers_definedtrade_contact_person_name("Seller")
         .set_sellers_definedtrade_contact_complete_number("123")
-        .set_buyers_definedtrade_contact_department_name("Accounts");
-    let details = AdditionalInvoiceDetails {
-        tax_point: Some(TaxPoint::DateCode("5")),
-        seller_contact: Some(TradeContact {
-            email: Some("seller@example.org"),
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
-    let xml = builder
-        .build_with_details(details)
-        .unwrap()
-        .to_xml_string()
-        .unwrap();
+        .set_sellers_definedtrade_contact_email("seller@example.org")
+        .set_buyers_definedtrade_contact_department_name("Accounts")
+        .set_tax_point(TaxPoint::DateCode("5"));
+    let xml = builder.to_xml_string(SpecificationLevel::En16931).unwrap();
     assert!(xml.contains("<ram:Description>Company details</ram:Description>"));
     assert!(xml.contains("<ram:TelephoneUniversalCommunication><ram:CompleteNumber>123</ram:CompleteNumber></ram:TelephoneUniversalCommunication>"));
     assert!(xml.contains("<ram:DepartmentName>Accounts</ram:DepartmentName>"));
@@ -1108,36 +997,11 @@ fn extended_en16931_uses_existing_contact_setters_and_tax_point_code() {
     assert!(xml.contains("<ram:DueDateTypeCode>5</ram:DueDateTypeCode>"));
     assert!(!xml.contains("<ram:TaxPointDate>"));
     validate(&xml, "EN16931");
-    let duplicate = AdditionalInvoiceDetails {
-        seller_contact: Some(TradeContact {
-            person_name: Some("Other"),
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
-    assert!(builder
-        .build_with_details(duplicate)
-        .unwrap_err()
-        .contains("Contact field was supplied both"));
-    builder
-        .set_seller_contact(TradeContact {
-            email: Some("seller@example.org"),
-            ..Default::default()
-        })
-        .set_tax_point(TaxPoint::DateCode("5"));
-    assert_eq!(
-        xml,
-        builder
-            .build(SpecificationLevel::En16931)
-            .unwrap()
-            .to_xml_string()
-            .unwrap()
-    );
 }
 
 #[test]
 fn builder_contact_setters_share_one_contact_per_party() {
-    use zugferd::{AdditionalInvoiceDetails, TradeContact};
+    use zugferd::TradeContact;
 
     let mut builder = builder_for(SpecificationLevel::En16931);
     builder
@@ -1176,17 +1040,6 @@ fn builder_contact_setters_share_one_contact_per_party() {
     assert!(!xml.contains("Initial seller"));
     validate(&xml, "EN16931");
 
-    let duplicate = AdditionalInvoiceDetails {
-        buyer_contact: Some(TradeContact {
-            email: Some("other@example.org"),
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
-    assert!(builder
-        .build_with_details(duplicate)
-        .unwrap_err()
-        .contains("Contact field was supplied both"));
     assert!(builder
         .build(SpecificationLevel::Basic)
         .unwrap_err()
@@ -1207,8 +1060,8 @@ fn builder_serialization_includes_contacts_and_en16931_fields() {
         });
     let xml = quick_xml::se::to_string(&builder).unwrap();
     assert!(xml.contains("<ram:PersonName>Seller</ram:PersonName>"));
-    assert!(xml.contains("<ram:Email>seller@example.org</ram:Email>"));
-    assert!(xml.contains("<project><id>P-1</id><name>Project</name></project>"));
+    assert!(xml.contains("<ram:URIID>seller@example.org</ram:URIID>"));
+    assert!(xml.contains("<project><ram:ID>P-1</ram:ID><ram:Name>Project</ram:Name></project>"));
     assert!(!xml.contains("<seller_contact>"));
 }
 
@@ -1227,6 +1080,7 @@ fn basic_wl_with_two_vat_categories_validates_against_xsd() {
     let level = SpecificationLevel::BasicWithoutLines;
     let mut b = builder_for(level);
     b.add_applicable_trade_tax(ApplicableTradeTax {
+        tax_point: None,
         basis_amount: Some(44.0),
         calculated_amount: Some(0.0),
         rate_applicable_percent: Some(0.0),
@@ -1258,6 +1112,7 @@ fn vat_exemption_setters_update_only_the_first_breakdown() {
         .set_applicable_trade_tax_exemption_reason("Exempt")
         .set_applicable_trade_tax_exemption_reason_code("VATEX-EU-132")
         .add_applicable_trade_tax(ApplicableTradeTax {
+            tax_point: None,
             basis_amount: Some(100.0),
             calculated_amount: Some(19.0),
             rate_applicable_percent: Some(19.0),

@@ -109,6 +109,22 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         self
     }
 
+    /// Sets the textual description of the payment terms (BT-20).
+    pub fn set_specified_trade_payment_terms_description(
+        &mut self,
+        description: &'invoice_builder str,
+    ) -> &mut Self {
+        let terms = self
+            .specified_trade_payment_terms
+            .get_or_insert(SpecifiedTradePaymentTerms {
+                description: None,
+                due_date_time: None,
+                direct_debit_mandate_id: None,
+            });
+        terms.description = Some(description);
+        self
+    }
+
     fn first_applicable_trade_tax_mut(&mut self) -> &mut ApplicableTradeTax<'invoice_builder> {
         if self.applicable_trade_tax.is_empty() {
             self.applicable_trade_tax

@@ -1,10 +1,9 @@
 use zugferd::components::enums::identifier_scheme_code::IdentifierSchemeCode;
 use zugferd::components::enums::unit_code::UnitCode;
 use zugferd::{
-    ApplicableTradeTax, BilledQuantity, CountryCode, CurrencyCode, InvoiceBuilder,
-    InvoiceLineDetails, InvoiceTypeCode, NetPriceProductTradePrice, ProjectReference,
-    SpecificationLevel, SpecifiedTradeSettlementLineMonetarySummation, TradeContact,
-    VATCategoryCode,
+    ApplicableTradeTax, BilledQuantity, CountryCode, CurrencyCode, InvoiceBuilder, InvoiceTypeCode,
+    NetPriceProductTradePrice, ProjectReference, SpecificationLevel,
+    SpecifiedTradeSettlementLineMonetarySummation, TradeContact, VATCategoryCode,
 };
 use zugferd::{
     AssociatedDocumentLineDocument, GlobalID, IncludedSupplyChainTradeLineItem,
@@ -88,6 +87,7 @@ fn main() -> Result<(), String> {
 
     invoice_builder
         .add_applicable_trade_tax(ApplicableTradeTax {
+            tax_point: None,
             basis_amount: Some(100.0),
             calculated_amount: Some(19.0),
             rate_applicable_percent: Some(19.0),
@@ -95,6 +95,7 @@ fn main() -> Result<(), String> {
             ..Default::default()
         })
         .add_applicable_trade_tax(ApplicableTradeTax {
+            tax_point: None,
             basis_amount: Some(44.0),
             calculated_amount: Some(0.0),
             rate_applicable_percent: Some(0.0),
@@ -109,6 +110,11 @@ fn main() -> Result<(), String> {
             included_note: None,
         },
         specified_trade_product: SpecifiedTradeProduct {
+            seller_assigned_id: Some("CONSULT-100"),
+            buyer_assigned_id: None,
+            characteristics: Vec::new(),
+            classifications: Vec::new(),
+            origin_country: None,
             global_id: Some(GlobalID {
                 value: "1234567890123",
                 scheme_id: IdentifierSchemeCode::GTIN,
@@ -117,6 +123,7 @@ fn main() -> Result<(), String> {
             description: Some("Implementation and integration consulting"),
         },
         specified_line_trade_agreement: SpecifiedLineTradeAgreement {
+            buyer_order_line_id: Some("PO-LINE-1"),
             gross_price_product_trade_price: None,
             net_price_product_trade_price: NetPriceProductTradePrice {
                 charge_amount: 100.0,
@@ -129,7 +136,11 @@ fn main() -> Result<(), String> {
             },
         },
         specified_line_trade_settlement: SpecifiedLineTradeSettlement {
+            billing_period: None,
+            object_reference: None,
+            buyer_accounting_reference: None,
             applicable_trade_tax: ApplicableTradeTax {
+                tax_point: None,
                 calculated_amount: None,
                 type_code: "VAT",
                 category_code: VATCategoryCode::StandardRate,
@@ -152,6 +163,11 @@ fn main() -> Result<(), String> {
             included_note: None,
         },
         specified_trade_product: SpecifiedTradeProduct {
+            seller_assigned_id: Some("SUPPORT-044"),
+            buyer_assigned_id: None,
+            characteristics: Vec::new(),
+            classifications: Vec::new(),
+            origin_country: None,
             global_id: Some(GlobalID {
                 value: "2546585465423",
                 scheme_id: IdentifierSchemeCode::GTIN,
@@ -160,6 +176,7 @@ fn main() -> Result<(), String> {
             description: Some("Monthly support service"),
         },
         specified_line_trade_agreement: SpecifiedLineTradeAgreement {
+            buyer_order_line_id: Some("PO-LINE-2"),
             gross_price_product_trade_price: None,
             net_price_product_trade_price: NetPriceProductTradePrice { charge_amount: 1.0 },
         },
@@ -170,7 +187,11 @@ fn main() -> Result<(), String> {
             },
         },
         specified_line_trade_settlement: SpecifiedLineTradeSettlement {
+            billing_period: None,
+            object_reference: None,
+            buyer_accounting_reference: None,
             applicable_trade_tax: ApplicableTradeTax {
+                tax_point: None,
                 calculated_amount: None,
                 type_code: "VAT",
                 category_code: VATCategoryCode::ExemptFromTax,
@@ -186,19 +207,6 @@ fn main() -> Result<(), String> {
             specified_trade_allowance_charge: Vec::new(),
         },
     });
-
-    invoice_builder.set_line_details(vec![
-        InvoiceLineDetails {
-            seller_assigned_id: Some("CONSULT-100"),
-            buyer_order_line_id: Some("PO-LINE-1"),
-            ..Default::default()
-        },
-        InvoiceLineDetails {
-            seller_assigned_id: Some("SUPPORT-044"),
-            buyer_order_line_id: Some("PO-LINE-2"),
-            ..Default::default()
-        },
-    ]);
 
     invoice_builder.all_fields_are_set(SpecificationLevel::En16931)?;
 

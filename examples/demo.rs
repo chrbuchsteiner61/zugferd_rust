@@ -91,6 +91,7 @@ fn main() {
     //One entry per VAT category in use
     invoice_builder
         .add_applicable_trade_tax(ApplicableTradeTax {
+            tax_point: None,
             basis_amount: Some(100.0),
             calculated_amount: Some(19.0),
             rate_applicable_percent: Some(19.0),
@@ -98,6 +99,7 @@ fn main() {
             ..Default::default()
         })
         .add_applicable_trade_tax(ApplicableTradeTax {
+            tax_point: None,
             basis_amount: Some(44.0),
             calculated_amount: Some(0.0),
             rate_applicable_percent: Some(0.0),
@@ -122,6 +124,11 @@ fn main() {
             included_note: None,
         },
         specified_trade_product: SpecifiedTradeProduct {
+            seller_assigned_id: None,
+            buyer_assigned_id: None,
+            characteristics: Vec::new(),
+            classifications: Vec::new(),
+            origin_country: None,
             global_id: Some(GlobalID {
                 value: "1234567890123",
                 scheme_id: IdentifierSchemeCode::GTIN,
@@ -130,6 +137,7 @@ fn main() {
             description: None,
         },
         specified_line_trade_agreement: SpecifiedLineTradeAgreement {
+            buyer_order_line_id: None,
             gross_price_product_trade_price: None,
             net_price_product_trade_price: NetPriceProductTradePrice {
                 charge_amount: 100.0,
@@ -142,7 +150,11 @@ fn main() {
             },
         },
         specified_line_trade_settlement: SpecifiedLineTradeSettlement {
+            billing_period: None,
+            object_reference: None,
+            buyer_accounting_reference: None,
             applicable_trade_tax: ApplicableTradeTax {
+                tax_point: None,
                 calculated_amount: None,
                 type_code: "VAT",
                 category_code: zugferd::VATCategoryCode::StandardRate,
@@ -165,6 +177,11 @@ fn main() {
             included_note: None,
         },
         specified_trade_product: SpecifiedTradeProduct {
+            seller_assigned_id: None,
+            buyer_assigned_id: None,
+            characteristics: Vec::new(),
+            classifications: Vec::new(),
+            origin_country: None,
             global_id: Some(GlobalID {
                 value: "2546585465423",
                 scheme_id: IdentifierSchemeCode::GTIN,
@@ -173,6 +190,7 @@ fn main() {
             description: None,
         },
         specified_line_trade_agreement: SpecifiedLineTradeAgreement {
+            buyer_order_line_id: None,
             gross_price_product_trade_price: None,
             net_price_product_trade_price: NetPriceProductTradePrice { charge_amount: 1.0 },
         },
@@ -183,7 +201,11 @@ fn main() {
             },
         },
         specified_line_trade_settlement: SpecifiedLineTradeSettlement {
+            billing_period: None,
+            object_reference: None,
+            buyer_accounting_reference: None,
             applicable_trade_tax: ApplicableTradeTax {
+                tax_point: None,
                 calculated_amount: None,
                 type_code: "VAT",
                 category_code: zugferd::VATCategoryCode::ExemptFromTax,

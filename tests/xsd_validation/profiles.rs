@@ -132,6 +132,7 @@ fn base(level: SpecificationLevel, omit: &[&str]) -> InvoiceBuilder<'static> {
         set!(
             "VAT breakdown",
             add_applicable_trade_tax(ApplicableTradeTax {
+                tax_point: None,
                 basis_amount: Some(100.0),
                 calculated_amount: Some(19.0),
                 rate_applicable_percent: Some(19.0),
@@ -149,11 +150,17 @@ fn base_line() -> IncludedSupplyChainTradeLineItem<'static> {
             included_note: None,
         },
         specified_trade_product: SpecifiedTradeProduct {
+            seller_assigned_id: None,
+            buyer_assigned_id: None,
+            characteristics: Vec::new(),
+            classifications: Vec::new(),
+            origin_country: None,
             global_id: None,
             name: "Product",
             description: None,
         },
         specified_line_trade_agreement: SpecifiedLineTradeAgreement {
+            buyer_order_line_id: None,
             gross_price_product_trade_price: None,
             net_price_product_trade_price: NetPriceProductTradePrice {
                 charge_amount: 100.0,
@@ -166,7 +173,11 @@ fn base_line() -> IncludedSupplyChainTradeLineItem<'static> {
             },
         },
         specified_line_trade_settlement: SpecifiedLineTradeSettlement {
+            billing_period: None,
+            object_reference: None,
+            buyer_accounting_reference: None,
             applicable_trade_tax: ApplicableTradeTax {
+                tax_point: None,
                 rate_applicable_percent: Some(19.0),
                 ..Default::default()
             },
@@ -183,8 +194,6 @@ fn base_line() -> IncludedSupplyChainTradeLineItem<'static> {
 struct Fixture {
     builder: InvoiceBuilder<'static>,
     line: IncludedSupplyChainTradeLineItem<'static>,
-    /// Step 4 removes `InvoiceLineDetails`; these then move onto `line`.
-    details: Option<InvoiceLineDetails<'static>>,
     allowances: f64,
     charges: f64,
     prepaid: f64,
@@ -196,16 +205,11 @@ impl Fixture {
         Self {
             builder: base(level, &[]),
             line: base_line(),
-            details: None,
             allowances: 0.0,
             charges: 0.0,
             prepaid: 0.0,
             exempt: false,
         }
-    }
-
-    fn details(&mut self) -> &mut InvoiceLineDetails<'static> {
-        self.details.get_or_insert_with(Default::default)
     }
 
     fn finish(mut self, level: SpecificationLevel, with_line: bool) -> InvoiceBuilder<'static> {
@@ -238,9 +242,6 @@ impl Fixture {
         }
         if level >= Basic || with_line {
             b.add_supply_chain_trade_line_item(self.line);
-        }
-        if let Some(details) = self.details {
-            b.set_line_details(vec![details]);
         }
         self.builder
     }
@@ -288,17 +289,13 @@ fn line_field(
     }
 }
 
-fn address(line_one: &'static str) -> PostalAddressDetails<'static> {
-    PostalAddressDetails {
-        address: PostalTradeAddress {
-            postcode_code: Some("33333"),
-            line_one: Some(line_one),
-            line_two: None,
-            line_three: None,
-            city_name: Some("Berlin"),
-            country_id: CountryCode::Germany,
-        },
-        region: None,
+fn address(line_one: &'static str) -> PostalTradeAddress<'static> {
+    PostalTradeAddress {
+        postcode_code: Some("33333"),
+        line_one: Some(line_one),
+        city_name: Some("Berlin"),
+        country_id: CountryCode::Germany,
+        ..Default::default()
     }
 }
 
@@ -438,6 +435,10 @@ fn fields() -> Vec<Field> {
             f.builder
                 .set_specified_trade_payment_terms_due_date(date(2025, 4, 12));
         }),
+        field("BT-20", Wl, ">Payment terms<", |f| {
+            f.builder
+                .set_specified_trade_payment_terms_description("Payment terms");
+        }),
         field("BT-89", Wl, ">MANDATE-1<", |f| {
             f.builder
                 .set_specified_trade_payment_terms_direct_debit_mandate_id("MANDATE-1");
@@ -450,24 +451,27 @@ fn fields() -> Vec<Field> {
                     calculation_percent: None,
                     basis_amount: None,
                     actual_amount: 5.0,
-                    reason_code: Some(AllowanceChargeReasonCode::Discount),
+                    reason_code: Some(TradeAllowanceChargeReasonCode::Allowance(
+                        AllowanceChargeReasonCode::Discount,
+                    )),
                     reason: Some("Document discount"),
                     category_trade_tax: header_vat(),
                 });
         }),
         field("BG-21", Wl, ">Document charge<", |f| {
             f.charges = 5.0;
-            f.builder.add_document_charge(TradeAllowanceCharge {
-                charge: true,
-                calculation_percent: None,
-                basis_amount: None,
-                actual_amount: 5.0,
-                reason_code: Some(TradeAllowanceChargeReasonCode::Charge(
-                    ChargeCode::Advertising,
-                )),
-                reason: Some("Document charge"),
-                category_trade_tax: Some(header_vat()),
-            });
+            f.builder
+                .add_specified_trade_allowance_charge(SpecifiedTradeAllowanceCharge {
+                    charge_indicator: ChargeIndicator { indicator: true },
+                    calculation_percent: None,
+                    basis_amount: None,
+                    actual_amount: 5.0,
+                    reason_code: Some(TradeAllowanceChargeReasonCode::Charge(
+                        ChargeCode::Advertising,
+                    )),
+                    reason: Some("Document charge"),
+                    category_trade_tax: header_vat(),
+                });
         }),
         field("BT-106", Wl, "<ram:LineTotalAmount>", |f| {
             f.builder.set_monetary_summation_line_total_amount(100.0);
@@ -524,8 +528,10 @@ fn fields() -> Vec<Field> {
             });
         }),
         line_field("BG-26", Basic, "<ram:BillingSpecifiedPeriod>", |f| {
-            f.details().period_start = Some(date(2024, 7, 1));
-            f.details().period_end = Some(date(2024, 7, 31));
+            f.line.specified_line_trade_settlement.billing_period = Some(BillingSpecifiedPeriod {
+                start: Some(date(2024, 7, 1)),
+                end: Some(date(2024, 7, 31)),
+            });
         }),
         line_field("BG-27", Basic, ">Line discount<", |f| {
             f.line
@@ -536,20 +542,24 @@ fn fields() -> Vec<Field> {
                     calculation_percent: None,
                     basis_amount: None,
                     actual_amount: 1.0,
-                    reason_code: Some(AllowanceChargeReasonCode::Discount),
+                    reason_code: Some(TradeAllowanceChargeReasonCode::Allowance(
+                        AllowanceChargeReasonCode::Discount,
+                    )),
                     reason: Some("Line discount"),
                 });
         }),
         line_field("BG-28", Basic, ">Line charge<", |f| {
-            f.details().charges.push(TradeAllowanceCharge {
-                charge: true,
-                calculation_percent: None,
-                basis_amount: None,
-                actual_amount: 1.0,
-                reason_code: None,
-                reason: Some("Line charge"),
-                category_trade_tax: None,
-            });
+            f.line
+                .specified_line_trade_settlement
+                .specified_trade_allowance_charge
+                .push(SpecifiedLineTradeAllowanceCharge {
+                    charge_indicator: ChargeIndicator { indicator: true },
+                    calculation_percent: None,
+                    basis_amount: None,
+                    actual_amount: 1.0,
+                    reason_code: None,
+                    reason: Some("Line charge"),
+                });
         }),
         // EN 16931
         field("BT-45", En, ">Buyer trading<", |f| {
@@ -651,41 +661,49 @@ fn fields() -> Vec<Field> {
             payee(f).set_payee_financial_institution_bic_id("COBADEFFXXX");
         }),
         line_field("BT-155", En, ">SELLER-ITEM<", |f| {
-            f.details().seller_assigned_id = Some("SELLER-ITEM");
+            f.line.specified_trade_product.seller_assigned_id = Some("SELLER-ITEM");
         }),
         line_field("BT-156", En, ">BUYER-ITEM<", |f| {
-            f.details().buyer_assigned_id = Some("BUYER-ITEM");
+            f.line.specified_trade_product.buyer_assigned_id = Some("BUYER-ITEM");
         }),
         line_field("BT-154", En, ">Item description<", |f| {
             f.line.specified_trade_product.description = Some("Item description");
         }),
         line_field("BG-32", En, ">Colour<", |f| {
-            f.details().characteristics.push(ProductCharacteristic {
-                name: "Colour",
-                value: "Blue",
-            });
+            f.line
+                .specified_trade_product
+                .characteristics
+                .push(ProductCharacteristic {
+                    name: "Colour",
+                    value: "Blue",
+                });
         }),
         line_field("BT-158", En, ">CLASS-1<", |f| {
-            f.details().classifications.push(ProductClassification {
-                code: "CLASS-1",
-                list_id: "STI",
-                list_version_id: None,
-            });
+            f.line
+                .specified_trade_product
+                .classifications
+                .push(ProductClassification {
+                    code: "CLASS-1",
+                    list_id: "STI",
+                    list_version_id: None,
+                });
         }),
         line_field("BT-159", En, "<ram:OriginTradeCountry>", |f| {
-            f.details().origin_country = Some(CountryCode::France);
+            f.line.specified_trade_product.origin_country = Some(CountryCode::France);
         }),
         line_field("BT-132", En, ">ORDER-LINE<", |f| {
-            f.details().buyer_order_line_id = Some("ORDER-LINE");
+            f.line.specified_line_trade_agreement.buyer_order_line_id = Some("ORDER-LINE");
         }),
         line_field("BT-128", En, ">LINE-OBJECT<", |f| {
-            f.details().object_reference = Some(ObjectReference {
+            f.line.specified_line_trade_settlement.object_reference = Some(ObjectReference {
                 id: "LINE-OBJECT",
                 scheme_id: Some("ABT"),
             });
         }),
         line_field("BT-133", En, ">ACCOUNT-1<", |f| {
-            f.details().buyer_accounting_reference = Some("ACCOUNT-1");
+            f.line
+                .specified_line_trade_settlement
+                .buyer_accounting_reference = Some("ACCOUNT-1");
         }),
     ];
     // Prepaid last: the due amount depends on the other totals.
@@ -882,6 +900,17 @@ fn missing_required_data_is_an_error() {
                 if build(builder.clone(), level).is_ok() {
                     failures.push(format!("{omit:?} at {level:?} (drop: {drop}): accepted"));
                 }
+            }
+        }
+        // A credit transfer needs a payee account (BR-61).
+        if level >= Wl {
+            let mut builder = base(level, &[]);
+            builder.set_specified_trade_settlement_payment_means_type_code("58");
+            if level >= Basic {
+                builder.add_supply_chain_trade_line_item(base_line());
+            }
+            if build(builder, level).is_ok() {
+                failures.push(format!("payee account at {level:?}: accepted without one"));
             }
         }
         if level >= Basic && build(base(level, &[]), level).is_ok() {

@@ -124,8 +124,6 @@ pub struct InvoiceBuilder<'invoice_builder> {
     receiving_advice_reference: Option<&'invoice_builder str>,
     accounting_currency_tax: Option<TaxTotalAmount>,
     tax_point: Option<TaxPoint<'invoice_builder>>,
-    document_charges: Vec<TradeAllowanceCharge<'invoice_builder>>,
-    line_details: Vec<InvoiceLineDetails<'invoice_builder>>,
 
     #[serde(skip)]
     build_config: BuildConfig,
@@ -199,8 +197,6 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
             receiving_advice_reference: None,
             accounting_currency_tax: None,
             tax_point: None,
-            document_charges: Vec::new(),
-            line_details: Vec::new(),
             build_config: BuildConfig::default(),
         }
     }

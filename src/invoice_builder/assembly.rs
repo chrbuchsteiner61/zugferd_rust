@@ -9,90 +9,6 @@ fn non_empty(value: Option<&str>) -> Option<&str> {
 }
 
 impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
-    /// Builds an EN 16931 invoice with additional fields, without changing the
-    /// existing invoice and line-item struct APIs.
-    pub fn build_with_details(
-        &mut self,
-        details: AdditionalInvoiceDetails<'invoice_builder>,
-    ) -> Result<Invoice<'invoice_builder>, String> {
-        let details = self.collect_additional_details(details)?;
-        self.build_base(SpecificationLevel::En16931)?
-            .with_additional_details(details)
-    }
-
-    fn collect_additional_details(
-        &self,
-        mut details: AdditionalInvoiceDetails<'invoice_builder>,
-    ) -> Result<AdditionalInvoiceDetails<'invoice_builder>, String> {
-        macro_rules! merge_field {
-            ($field:ident) => {
-                if details.$field.is_some() && self.$field.is_some() {
-                    return Err(format!("{} was supplied twice", stringify!($field)));
-                }
-                if details.$field.is_none() {
-                    details.$field = self.$field.clone();
-                }
-            };
-        }
-        merge_field!(seller_region);
-        merge_field!(buyer_region);
-        merge_field!(tax_representative);
-        merge_field!(ship_to);
-        merge_field!(seller_order_reference);
-        merge_field!(tender_reference);
-        merge_field!(object_reference);
-        merge_field!(project);
-        merge_field!(receiving_advice_reference);
-        merge_field!(accounting_currency_tax);
-        merge_field!(tax_point);
-        if !self.line_details.is_empty() && !details.line_details.is_empty() {
-            return Err("Line details were supplied twice".into());
-        }
-        if details.line_details.is_empty() {
-            details.line_details = self.line_details.clone();
-        }
-        let mut documents = self.supporting_documents.clone();
-        documents.extend(details.supporting_documents);
-        details.supporting_documents = documents;
-        let mut charges = self.document_charges.clone();
-        charges.extend(details.document_charges);
-        details.document_charges = charges;
-
-        if details.seller_description.is_some() && self.sellers_description.is_some() {
-            return Err("Seller description was supplied twice".into());
-        }
-        details.seller_description = details.seller_description.or(self.sellers_description);
-        for (detail, existing) in [
-            (
-                &mut details.seller_contact,
-                &self.sellers_defined_trade_contact,
-            ),
-            (
-                &mut details.buyer_contact,
-                &self.buyers_defined_trade_contact,
-            ),
-        ] {
-            if let Some(existing) = existing {
-                let contact = detail.get_or_insert_with(TradeContact::default);
-                for (field, value) in [
-                    (&mut contact.person_name, existing.person_name),
-                    (&mut contact.department_name, existing.department_name),
-                    (&mut contact.telephone, existing.telephone),
-                    (&mut contact.email, existing.email),
-                ] {
-                    if field.is_some() && value.is_some() {
-                        return Err(
-                            "Contact field was supplied both through the builder and EN 16931 details"
-                                .into(),
-                        );
-                    }
-                    *field = field.or(value);
-                }
-            }
-        }
-        Ok(details)
-    }
-
     fn has_additional_fields(&self) -> bool {
         self.sellers_defined_trade_contact
             .as_ref()
@@ -115,8 +31,6 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
             || self.receiving_advice_reference.is_some()
             || self.accounting_currency_tax.is_some()
             || self.tax_point.is_some()
-            || !self.document_charges.is_empty()
-            || !self.line_details.is_empty()
     }
 
     // What the whole crate is actually about
@@ -141,19 +55,9 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         if self.has_additional_fields() && !supported {
             return Err("EN 16931 fields require the EN 16931 or XRechnung profile".into());
         }
-        let has_contact_or_description = self.sellers_description.is_some()
-            || self.sellers_defined_trade_contact.is_some()
-            || self.buyers_defined_trade_contact.is_some();
-        let details = if supported && (self.has_additional_fields() || has_contact_or_description) {
-            Some(self.collect_additional_details(AdditionalInvoiceDetails::default())?)
-        } else {
-            None
-        };
         let invoice = self.build_base(specification_level)?;
-        match details {
-            Some(details) => invoice.with_additional_details(details),
-            None => Ok(invoice),
-        }
+        invoice.validate()?;
+        Ok(invoice)
     }
 
     fn build_base(
@@ -231,6 +135,23 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         monetary_summation.tax_total_amount =
             Some(TaxTotalAmount::new(invoice_currency_code, tax_total_amount));
 
+        // Below EN 16931 the contacts and the seller description are left out.
+        let en16931 = matches!(
+            specification_level,
+            SpecificationLevel::En16931 | SpecificationLevel::XRechnung
+        );
+        monetary_summation.accounting_tax_total_amount = self.accounting_currency_tax.clone();
+        let mut applicable_trade_tax = self.applicable_trade_tax.clone();
+        if let Some(tax_point) = self.tax_point {
+            for tax in &mut applicable_trade_tax {
+                tax.tax_point = Some(tax_point);
+            }
+        }
+        let mut delivery =
+            ApplicableHeaderTradeDelivery::new_with_event(self.occurrence_date.clone());
+        delivery.ship_to = self.ship_to.clone();
+        delivery.receiving_advice_reference = self.receiving_advice_reference;
+
         // Build the invoice structure
         Ok(Invoice::new(
             DocumentContext {
@@ -276,6 +197,8 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
                                 InvoiceBuilderError::MissingField("sellers_name".to_string())
                             })
                             .map_err(|error| error.to_string())?,
+                        description: self.sellers_description.filter(|_| en16931),
+                        contact: self.sellers_defined_trade_contact.clone().filter(|_| en16931),
                         specified_legal_organization: non_empty(self.sellers_specified_legal_organization)
                             .map(|v| SpecifiedLegalOrganization {
                                 id: LegalOrganizationID::new(v),
@@ -287,6 +210,7 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
                             line_two: non_empty(self.sellers_postal_trade_address.line_two),
                             line_three: non_empty(self.sellers_postal_trade_address.line_three),
                             city_name: non_empty(self.sellers_postal_trade_address.city_name),
+                            region: self.seller_region,
                         },
                         uri_universal_communication: None,
                         specified_tax_registration: vec![SpecifiedTaxRegistration {
@@ -308,6 +232,7 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
                                 InvoiceBuilderError::MissingField("buyers_name".to_string())
                             })
                             .map_err(|error| error.to_string())?,
+                        contact: self.buyers_defined_trade_contact.clone().filter(|_| en16931),
                         specified_legal_organization: non_empty(self.buyers_specified_legal_organization).map(
                             |v| SpecifiedLegalOrganization {
                                 id: LegalOrganizationID::new(v),
@@ -320,23 +245,32 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
                             line_two: non_empty(self.buyers_postal_trade_address.line_two),
                             line_three: non_empty(self.buyers_postal_trade_address.line_three),
                             city_name: non_empty(self.buyers_postal_trade_address.city_name),
+                            region: self.buyer_region,
                         },
                     },
+                    tax_representative: self.tax_representative.clone(),
+                    seller_order_reference: self.seller_order_reference,
+                    tender_reference: self.tender_reference,
+                    object_reference: self.object_reference.clone(),
+                    supporting_documents: self.supporting_documents.clone(),
+                    project: self.project.clone(),
                     buyer_order_referenced_document: non_empty(self.buyers_order_specified_document).map(
                         |v| BuyerOrderReferencedDocument {
                             issuer_assigned_id: v,
                         },
                     ),
                 },
-                applicable_header_trade_delivery: ApplicableHeaderTradeDelivery::new_with_event(
-                    self.occurrence_date.clone(),
-                ),
+                applicable_header_trade_delivery: delivery,
                 applicable_header_trade_settlement: ApplicableHeaderTradeSettlement {
+                    tax_currency_code: self
+                        .accounting_currency_tax
+                        .as_ref()
+                        .map(|tax| tax.currency_id),
                     invoice_currency_code,
                     specified_trade_settlement_payment_means: self
                         .specified_trade_settlement_payment_means
                         .clone(),
-                    applicable_trade_tax: self.applicable_trade_tax.clone(),
+                    applicable_trade_tax,
                     specified_trade_allowance_charge: self.specified_trade_allowance_charge.clone(),
                     specified_trade_payment_terms: self.specified_trade_payment_terms.clone(),
                     specified_trade_settlement_header_monetary_summation: monetary_summation,

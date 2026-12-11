@@ -228,6 +228,11 @@ fn line_item() -> IncludedSupplyChainTradeLineItem<'static> {
             included_note: None,
         },
         specified_trade_product: SpecifiedTradeProduct {
+            seller_assigned_id: None,
+            buyer_assigned_id: None,
+            characteristics: Vec::new(),
+            classifications: Vec::new(),
+            origin_country: None,
             global_id: Some(GlobalID {
                 value: "1234567890123",
                 scheme_id: IdentifierSchemeCode::GTIN,
@@ -236,6 +241,7 @@ fn line_item() -> IncludedSupplyChainTradeLineItem<'static> {
             description: None,
         },
         specified_line_trade_agreement: SpecifiedLineTradeAgreement {
+            buyer_order_line_id: None,
             gross_price_product_trade_price: None,
             net_price_product_trade_price: NetPriceProductTradePrice {
                 charge_amount: 100.0,
@@ -248,7 +254,11 @@ fn line_item() -> IncludedSupplyChainTradeLineItem<'static> {
             },
         },
         specified_line_trade_settlement: SpecifiedLineTradeSettlement {
+            billing_period: None,
+            object_reference: None,
+            buyer_accounting_reference: None,
             applicable_trade_tax: ApplicableTradeTax {
+                tax_point: None,
                 calculated_amount: Some(19.0),
                 type_code: "VAT",
                 category_code: VATCategoryCode::StandardRate,

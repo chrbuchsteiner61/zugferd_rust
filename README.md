@@ -105,19 +105,16 @@ invoice_builder
 let xml_string = invoice_builder.to_xml_string(SpecificationLevel::En16931)?;
 ~~~
 
-The standard `build` and `to_xml_string` methods include these fields for the
-EN 16931 and XRechnung profiles. Use `set_line_details` for additional line
-fields: if provided, it must contain one entry for each invoice line, in the
-same order. The contact setters update the existing seller and buyer trade
-contacts; `set_seller_contact` and `set_buyer_contact` also update those same
-contacts, changing only fields supplied as `Some`. Attachments take bytes and
-are encoded as base64. `TradeAllowanceCharge` accepts separate allowance and
-charge reason codes. Invoice totals and code-list validity remain the caller's
-responsibility; XSD validation does not replace EN 16931 business-rule validation.
-
-To build an EN 16931 invoice with a group of additional fields, use
-`build_with_details(AdditionalInvoiceDetails)`. It combines its input with
-builder fields and reports duplicate values rather than silently overriding them.
+The `build` and `to_xml_string` methods include these fields for the EN 16931
+and XRechnung profiles. Data about a single line (item IDs, classifications,
+characteristics, origin, billing period, references) is part of the line item
+structs you pass to `add_supply_chain_trade_line_item`. The contact setters
+update the existing seller and buyer trade contacts; `set_seller_contact` and
+`set_buyer_contact` also update those same contacts, changing only fields
+supplied as `Some`. Attachments take bytes and are encoded as base64. Allowances
+and charges accept both allowance and charge reason codes. Invoice totals and
+code-list validity remain the caller's responsibility; XSD validation does not
+replace EN 16931 business-rule validation.
 
 The EN 16931 XML mappings use `ram:ID` for a project reference,
 `ram:ReferenceTypeCode` for an object-reference scheme, `ram:Description` for

@@ -3,7 +3,6 @@ use crate::components::enums::currency_code::CurrencyCode;
 use crate::components::structs::{
     FinancialCard, PayeeFinancialAccount, PayeeFinancialAccountInfo,
     PayeeFinancialInstitutionBICID, SpecifiedTradeAllowanceCharge, TaxPoint, TaxTotalAmount,
-    TradeAllowanceCharge,
 };
 
 impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
@@ -14,14 +13,6 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
 
     pub fn set_tax_point(&mut self, tax_point: TaxPoint<'invoice_builder>) -> &mut Self {
         self.tax_point = Some(tax_point);
-        self
-    }
-
-    pub fn add_document_charge(
-        &mut self,
-        charge: TradeAllowanceCharge<'invoice_builder>,
-    ) -> &mut Self {
-        self.document_charges.push(charge);
         self
     }
 

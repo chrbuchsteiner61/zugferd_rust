@@ -1,18 +1,11 @@
-use super::agreement::{
-    AgreementView, ObjectReference, PostalAddressDetails, ProjectReference, SupportingDocument,
-    TaxRepresentative, TradeContact,
-};
+use super::agreement::{ObjectReference, PostalTradeAddress};
 use super::context_document::Document;
 use super::context_document::DocumentContext;
-use super::delivery::{DeliveryView, ShipTo};
-use super::line_item::InvoiceLineDetails;
-use super::line_item::LineView;
 use super::line_item::SupplyChainTradeTransaction;
-use super::settlement::{
-    SettlementView, TaxPoint, TaxTotalAmount, TradeAllowanceCharge, TradeAllowanceChargeReasonCode,
-};
+use super::settlement::{TaxPoint, TradeAllowanceChargeReasonCode};
 use super::xml_cleanup::remove_empty_elements;
 use crate::components::enums::country_code::CountryCode;
+use crate::components::enums::specification_level::SpecificationLevel;
 use serde::{Serialize, Serializer};
 
 //Specifications
@@ -31,7 +24,6 @@ pub struct Invoice<'invoice> {
 
     //Supply chain trade transaction
     pub supply_chain_trade_transaction: SupplyChainTradeTransaction<'invoice>,
-    additional_details: Option<AdditionalInvoiceDetails<'invoice>>,
 }
 
 impl<'invoice> Invoice<'invoice> {
@@ -50,17 +42,7 @@ impl<'invoice> Invoice<'invoice> {
             context,
             document,
             supply_chain_trade_transaction,
-            additional_details: None,
         }
-    }
-
-    pub(crate) fn with_additional_details(
-        mut self,
-        details: AdditionalInvoiceDetails<'invoice>,
-    ) -> Result<Self, String> {
-        self.additional_details = Some(details);
-        self.validate_details()?;
-        Ok(self)
     }
 
     pub fn to_xml_string(&self) -> Result<String, String> {
@@ -73,63 +55,67 @@ impl<'invoice> Invoice<'invoice> {
         }
     }
 
-    fn validate_details(&self) -> Result<(), String> {
-        let Some(details) = &self.additional_details else {
-            return Ok(());
-        };
+    /// Checks that can only be made on the finished invoice. The fields are
+    /// public, so this also runs on serialization.
+    pub(crate) fn validate(&self) -> Result<(), String> {
+        let level = self.context.guideline.id;
+        // Replaced by field-by-field profile rules in step 5 of `rework.md`.
         if !matches!(
-            self.context.guideline.id,
-            crate::components::enums::specification_level::SpecificationLevel::En16931
-                | crate::components::enums::specification_level::SpecificationLevel::XRechnung
-        ) {
+            level,
+            SpecificationLevel::En16931 | SpecificationLevel::XRechnung
+        ) && self.uses_en16931_fields()
+        {
             return Err("EN 16931 fields require the EN 16931 or XRechnung profile".into());
         }
+
         let transaction = &self.supply_chain_trade_transaction;
-        if !details.line_details.is_empty()
-            && details.line_details.len()
-                != transaction.included_supply_chain_trade_line_items.len()
-        {
-            return Err("EN 16931 line details must have one entry per invoice line".into());
-        }
-        if let Some(tax) = &details.accounting_currency_tax {
-            if tax.currency_id.as_str()
-                == transaction
-                    .applicable_header_trade_settlement
-                    .invoice_currency_code
-                    .as_str()
-            {
-                return Err("VAT accounting currency must differ from invoice currency".into());
+        let agreement = &transaction.applicable_header_trade_agreement;
+        let delivery = &transaction.applicable_header_trade_delivery;
+        let settlement = &transaction.applicable_header_trade_settlement;
+        let seller = &agreement.seller_trade_party;
+        let buyer = &agreement.buyer_trade_party;
+
+        match (
+            &settlement.tax_currency_code,
+            &settlement
+                .specified_trade_settlement_header_monetary_summation
+                .accounting_tax_total_amount,
+        ) {
+            (None, None) => {}
+            (Some(code), Some(tax)) if code.as_str() == tax.currency_id.as_str() => {
+                if code.as_str() == settlement.invoice_currency_code.as_str() {
+                    return Err("VAT accounting currency must differ from invoice currency".into());
+                }
+                if !tax.amount.is_finite() {
+                    return Err("VAT accounting currency amount must be finite".into());
+                }
             }
-            if !tax.amount.is_finite() {
-                return Err("VAT accounting currency amount must be finite".into());
+            _ => {
+                return Err("VAT accounting currency code and amount must be given together".into())
             }
         }
+
         for (name, value) in [
-            ("seller description", details.seller_description),
-            ("seller region", details.seller_region),
-            ("buyer region", details.buyer_region),
-            ("seller order reference", details.seller_order_reference),
-            ("tender reference", details.tender_reference),
+            ("seller description", seller.description),
+            ("seller region", seller.postal_trade_address.region),
+            ("buyer region", buyer.postal_trade_address.region),
+            ("seller order reference", agreement.seller_order_reference),
+            ("tender reference", agreement.tender_reference),
             (
                 "receiving advice reference",
-                details.receiving_advice_reference,
+                delivery.receiving_advice_reference,
             ),
         ] {
             validate_optional_text(name, value)?;
         }
-        if let Some(TaxPoint::DateCode(code)) = &details.tax_point {
-            if !matches!(*code, "5" | "29" | "72") {
-                return Err("VAT point date code must be 5, 29, or 72".into());
-            }
-        }
-        if let Some(project) = &details.project {
+        if let Some(project) = &agreement.project {
             require_text("project ID", project.id)?;
             require_text("project name", project.name)?;
         }
-        if let Some(reference) = &details.object_reference {
+        if let Some(reference) = &agreement.object_reference {
             validate_object_reference(reference)?;
         }
-        for document in &details.supporting_documents {
+        for document in &agreement.supporting_documents {
             require_text("supporting document ID", document.id)?;
             validate_optional_text("supporting document description", document.description)?;
             validate_optional_text("supporting document URI", document.uri)?;
@@ -151,18 +137,15 @@ impl<'invoice> Invoice<'invoice> {
                 }
             }
         }
-        if let Some(rep) = &details.tax_representative {
-            require_text("tax representative name", rep.name)?;
-            require_text("tax representative VAT ID", rep.vat_id)?;
-            validate_address(&rep.address)?;
+        if let Some(representative) = &agreement.tax_representative {
+            require_text("tax representative name", representative.name)?;
+            require_text("tax representative VAT ID", representative.vat_id)?;
+            validate_address(&representative.address)?;
         }
-        if let Some(ship) = &details.ship_to {
+        if let Some(ship) = &delivery.ship_to {
             validate_address(&ship.address)?;
         }
-        for contact in [&details.seller_contact, &details.buyer_contact]
-            .into_iter()
-            .flatten()
-        {
+        for contact in [&seller.contact, &buyer.contact].into_iter().flatten() {
             if contact.person_name.is_some() && contact.department_name.is_some() {
                 return Err("A contact cannot have both a person and department name".into());
             }
@@ -182,32 +165,62 @@ impl<'invoice> Invoice<'invoice> {
                 validate_optional_text(name, value)?;
             }
         }
-        for charge in &details.document_charges {
-            validate_charge(charge, true)?;
+
+        for tax in &settlement.applicable_trade_tax {
+            if let Some(TaxPoint::DateCode(code)) = tax.tax_point {
+                if !matches!(code, "5" | "29" | "72") {
+                    return Err("VAT point date code must be 5, 29, or 72".into());
+                }
+            }
         }
-        for line in &details.line_details {
+        for charge in &settlement.specified_trade_allowance_charge {
+            let tax = &charge.category_trade_tax;
+            if tax.type_code != "VAT" {
+                return Err("Document allowance or charge tax type must be VAT".into());
+            }
+            if tax.rate_applicable_percent.is_some_and(|r| !r.is_finite()) {
+                return Err("Document allowance or charge VAT rate must be finite".into());
+            }
+            validate_charge(
+                charge.charge_indicator.indicator,
+                charge.reason_code,
+                charge.reason,
+                [
+                    Some(charge.actual_amount),
+                    charge.calculation_percent,
+                    charge.basis_amount,
+                ],
+            )?;
+        }
+
+        for line in &transaction.included_supply_chain_trade_line_items {
+            let product = &line.specified_trade_product;
+            let line_settlement = &line.specified_line_trade_settlement;
             for (name, value) in [
-                ("seller item ID", line.seller_assigned_id),
-                ("buyer item ID", line.buyer_assigned_id),
-                ("buyer order line ID", line.buyer_order_line_id),
+                ("seller item ID", product.seller_assigned_id),
+                ("buyer item ID", product.buyer_assigned_id),
+                (
+                    "buyer order line ID",
+                    line.specified_line_trade_agreement.buyer_order_line_id,
+                ),
                 (
                     "buyer accounting reference",
-                    line.buyer_accounting_reference,
+                    line_settlement.buyer_accounting_reference,
                 ),
             ] {
                 validate_optional_text(name, value)?;
             }
-            if let Some(reference) = &line.object_reference {
+            if let Some(reference) = &line_settlement.object_reference {
                 validate_object_reference(reference)?;
             }
-            if line.origin_country == Some(CountryCode::NotSet) {
+            if product.origin_country == Some(CountryCode::NotSet) {
                 return Err("Item origin country must be set".into());
             }
-            for characteristic in &line.characteristics {
+            for characteristic in &product.characteristics {
                 require_text("item characteristic name", characteristic.name)?;
                 require_text("item characteristic value", characteristic.value)?;
             }
-            for classification in &line.classifications {
+            for classification in &product.classifications {
                 require_text("item classification code", classification.code)?;
                 require_text("item classification list ID", classification.list_id)?;
                 validate_optional_text(
@@ -215,21 +228,80 @@ impl<'invoice> Invoice<'invoice> {
                     classification.list_version_id,
                 )?;
             }
-            if matches!((line.period_start, line.period_end), (Some(start), Some(end)) if start > end)
-            {
-                return Err("Invoice line period start must not be after its end".into());
+            if line_settlement.applicable_trade_tax.tax_point.is_some() {
+                return Err("The VAT point date belongs in the VAT breakdown".into());
             }
-            for charge in &line.charges {
-                validate_charge(charge, false)?;
+            if let Some(period) = line_settlement.billing_period {
+                if matches!((period.start, period.end), (Some(start), Some(end)) if start > end) {
+                    return Err("Invoice line period start must not be after its end".into());
+                }
+            }
+            for charge in &line_settlement.specified_trade_allowance_charge {
+                validate_charge(
+                    charge.charge_indicator.indicator,
+                    charge.reason_code,
+                    charge.reason,
+                    [
+                        Some(charge.actual_amount),
+                        charge.calculation_percent,
+                        charge.basis_amount,
+                    ],
+                )?;
             }
         }
         Ok(())
+    }
+
+    fn uses_en16931_fields(&self) -> bool {
+        let transaction = &self.supply_chain_trade_transaction;
+        let agreement = &transaction.applicable_header_trade_agreement;
+        let delivery = &transaction.applicable_header_trade_delivery;
+        let settlement = &transaction.applicable_header_trade_settlement;
+        let seller = &agreement.seller_trade_party;
+        let buyer = &agreement.buyer_trade_party;
+        seller.description.is_some()
+            || seller.contact.is_some()
+            || buyer.contact.is_some()
+            || seller.postal_trade_address.region.is_some()
+            || buyer.postal_trade_address.region.is_some()
+            || agreement.tax_representative.is_some()
+            || agreement.seller_order_reference.is_some()
+            || agreement.tender_reference.is_some()
+            || agreement.object_reference.is_some()
+            || !agreement.supporting_documents.is_empty()
+            || agreement.project.is_some()
+            || delivery.ship_to.is_some()
+            || delivery.receiving_advice_reference.is_some()
+            || settlement.tax_currency_code.is_some()
+            || settlement
+                .applicable_trade_tax
+                .iter()
+                .any(|tax| tax.tax_point.is_some())
+            || transaction
+                .included_supply_chain_trade_line_items
+                .iter()
+                .any(|line| {
+                    let product = &line.specified_trade_product;
+                    let settlement = &line.specified_line_trade_settlement;
+                    product.seller_assigned_id.is_some()
+                        || product.buyer_assigned_id.is_some()
+                        || product.origin_country.is_some()
+                        || !product.classifications.is_empty()
+                        || !product.characteristics.is_empty()
+                        || line
+                            .specified_line_trade_agreement
+                            .buyer_order_line_id
+                            .is_some()
+                        || settlement.billing_period.is_some()
+                        || settlement.object_reference.is_some()
+                        || settlement.buyer_accounting_reference.is_some()
+                })
     }
 }
 
 #[derive(Serialize)]
 #[serde(rename = "rsm:CrossIndustryInvoice")]
-struct PlainInvoiceView<'s, 'a> {
+struct RootElement<'s, 'a> {
     #[serde(rename = "@xmlns:xsi")]
     xsi: &'static str,
     #[serde(rename = "@xmlns:qdt")]
@@ -250,48 +322,19 @@ struct PlainInvoiceView<'s, 'a> {
 
 impl Serialize for Invoice<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        if let Some(details) = &self.additional_details {
-            self.validate_details().map_err(serde::ser::Error::custom)?;
-            InvoiceView::new(self, details).serialize(serializer)
-        } else {
-            PlainInvoiceView {
-                xsi: self.xmlns_xsi,
-                qdt: self.xmlns_qdt,
-                udt: self.xmlns_udt,
-                rsm: self.xmlns_rsm,
-                ram: self.xmlns_ram,
-                context: &self.context,
-                document: &self.document,
-                transaction: &self.supply_chain_trade_transaction,
-            }
-            .serialize(serializer)
+        self.validate().map_err(serde::ser::Error::custom)?;
+        RootElement {
+            xsi: self.xmlns_xsi,
+            qdt: self.xmlns_qdt,
+            udt: self.xmlns_udt,
+            rsm: self.xmlns_rsm,
+            ram: self.xmlns_ram,
+            context: &self.context,
+            document: &self.document,
+            transaction: &self.supply_chain_trade_transaction,
         }
+        .serialize(serializer)
     }
-}
-
-/// Additional data for an EN 16931 invoice.
-///
-/// `line_details`, when nonempty, must contain one entry per invoice line, in
-/// the same order. Existing invoice types and struct literals remain unchanged.
-#[derive(Clone, Debug, Default)]
-pub struct AdditionalInvoiceDetails<'a> {
-    pub seller_description: Option<&'a str>,
-    pub seller_contact: Option<TradeContact<'a>>,
-    pub buyer_contact: Option<TradeContact<'a>>,
-    pub seller_region: Option<&'a str>,
-    pub buyer_region: Option<&'a str>,
-    pub tax_representative: Option<TaxRepresentative<'a>>,
-    pub ship_to: Option<ShipTo<'a>>,
-    pub seller_order_reference: Option<&'a str>,
-    pub tender_reference: Option<&'a str>,
-    pub object_reference: Option<ObjectReference<'a>>,
-    pub supporting_documents: Vec<SupportingDocument<'a>>,
-    pub project: Option<ProjectReference<'a>>,
-    pub receiving_advice_reference: Option<&'a str>,
-    pub accounting_currency_tax: Option<TaxTotalAmount>,
-    pub tax_point: Option<TaxPoint<'a>>,
-    pub document_charges: Vec<TradeAllowanceCharge<'a>>,
-    pub line_details: Vec<InvoiceLineDetails<'a>>,
 }
 
 fn require_text(name: &str, value: &str) -> Result<(), String> {
@@ -313,16 +356,16 @@ fn validate_object_reference(reference: &ObjectReference<'_>) -> Result<(), Stri
     validate_optional_text("object reference scheme", reference.scheme_id)
 }
 
-fn validate_address(address: &PostalAddressDetails<'_>) -> Result<(), String> {
-    if address.address.country_id == CountryCode::NotSet {
+fn validate_address(address: &PostalTradeAddress<'_>) -> Result<(), String> {
+    if address.country_id == CountryCode::NotSet {
         return Err("Address country must be set".into());
     }
     for (name, value) in [
-        ("address postcode", address.address.postcode_code),
-        ("address line one", address.address.line_one),
-        ("address line two", address.address.line_two),
-        ("address line three", address.address.line_three),
-        ("address city", address.address.city_name),
+        ("address postcode", address.postcode_code),
+        ("address line one", address.line_one),
+        ("address line two", address.line_two),
+        ("address line three", address.line_three),
+        ("address city", address.city_name),
         ("address region", address.region),
     ] {
         validate_optional_text(name, value)?;
@@ -330,110 +373,30 @@ fn validate_address(address: &PostalAddressDetails<'_>) -> Result<(), String> {
     Ok(())
 }
 
-fn validate_charge(charge: &TradeAllowanceCharge<'_>, document: bool) -> Result<(), String> {
-    if charge.category_trade_tax.is_some() != document {
-        return Err(
-            "A document charge requires a VAT category; a line charge must not have one".into(),
-        );
-    }
-    if let Some(tax) = charge.category_trade_tax {
-        if tax.type_code != "VAT" {
-            return Err("Document allowance or charge tax type must be VAT".into());
-        }
-        if tax
-            .rate_applicable_percent
-            .is_some_and(|rate| !rate.is_finite())
-        {
-            return Err("Document allowance or charge VAT rate must be finite".into());
-        }
-    }
+/// `amounts` holds the actual amount, the percentage and the basis amount.
+fn validate_charge(
+    is_charge: bool,
+    reason_code: Option<TradeAllowanceChargeReasonCode>,
+    reason: Option<&str>,
+    amounts: [Option<f64>; 3],
+) -> Result<(), String> {
     if matches!(
-        (&charge.reason_code, charge.charge),
+        (reason_code, is_charge),
         (Some(TradeAllowanceChargeReasonCode::Allowance(_)), true)
             | (Some(TradeAllowanceChargeReasonCode::Charge(_)), false)
     ) {
         return Err("Allowance or charge reason code does not match the charge indicator".into());
     }
-    if charge.reason_code.is_none() && charge.reason.is_none() {
+    if reason_code.is_none() && reason.is_none() {
         return Err("An allowance or charge requires a reason or reason code".into());
     }
-    validate_optional_text("allowance or charge reason", charge.reason)?;
-    if !charge.actual_amount.is_finite()
-        || charge
-            .calculation_percent
-            .is_some_and(|value| !value.is_finite())
-        || charge.basis_amount.is_some_and(|value| !value.is_finite())
+    validate_optional_text("allowance or charge reason", reason)?;
+    if amounts
+        .into_iter()
+        .flatten()
+        .any(|value| !value.is_finite())
     {
         return Err("Allowance or charge amounts and percentages must be finite".into());
     }
     Ok(())
-}
-
-#[derive(Serialize)]
-#[serde(rename = "rsm:CrossIndustryInvoice")]
-struct InvoiceView<'s, 'a> {
-    #[serde(rename = "@xmlns:xsi")]
-    xsi: &'static str,
-    #[serde(rename = "@xmlns:qdt")]
-    qdt: &'static str,
-    #[serde(rename = "@xmlns:udt")]
-    udt: &'static str,
-    #[serde(rename = "@xmlns:rsm")]
-    rsm: &'static str,
-    #[serde(rename = "@xmlns:ram")]
-    ram: &'static str,
-    #[serde(rename = "rsm:ExchangedDocumentContext")]
-    context: &'s DocumentContext<'a>,
-    #[serde(rename = "rsm:ExchangedDocument")]
-    document: &'s Document<'a>,
-    #[serde(rename = "rsm:SupplyChainTradeTransaction")]
-    transaction: TransactionView<'s, 'a>,
-}
-
-impl<'s, 'a> InvoiceView<'s, 'a> {
-    fn new(invoice: &'s Invoice<'a>, details: &'s AdditionalInvoiceDetails<'a>) -> Self {
-        let transaction = &invoice.supply_chain_trade_transaction;
-        Self {
-            xsi: "http://www.w3.org/2001/XMLSchema-instance",
-            qdt: "urn:un:unece:uncefact:data:standard:QualifiedDataType:100",
-            udt: "urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100",
-            rsm: "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100",
-            ram:
-                "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100",
-            context: &invoice.context,
-            document: &invoice.document,
-            transaction: TransactionView::new(transaction, details),
-        }
-    }
-}
-
-#[derive(Serialize)]
-struct TransactionView<'s, 'a> {
-    #[serde(rename = "ram:IncludedSupplyChainTradeLineItem")]
-    lines: Vec<LineView<'s, 'a>>,
-    #[serde(rename = "ram:ApplicableHeaderTradeAgreement")]
-    agreement: AgreementView<'s, 'a>,
-    #[serde(rename = "ram:ApplicableHeaderTradeDelivery")]
-    delivery: DeliveryView<'s, 'a>,
-    #[serde(rename = "ram:ApplicableHeaderTradeSettlement")]
-    settlement: SettlementView<'s, 'a>,
-}
-
-impl<'s, 'a> TransactionView<'s, 'a> {
-    fn new(
-        base: &'s SupplyChainTradeTransaction<'a>,
-        details: &'s AdditionalInvoiceDetails<'a>,
-    ) -> Self {
-        Self {
-            lines: base
-                .included_supply_chain_trade_line_items
-                .iter()
-                .enumerate()
-                .map(|(index, line)| LineView::new(line, details.line_details.get(index)))
-                .collect(),
-            agreement: AgreementView::new(&base.applicable_header_trade_agreement, details),
-            delivery: DeliveryView::new(&base.applicable_header_trade_delivery, details),
-            settlement: SettlementView::new(&base.applicable_header_trade_settlement, details),
-        }
-    }
 }
