@@ -67,4 +67,4 @@ pub use crate::components::enums::{
 };
 pub use components::business_rules::validate as validate_business_rules;
 pub use components::structs::*;
-pub use invoice_builder::{InvoiceBuilder, InvoiceBuilderError};
+pub use invoice_builder::{BuildConfig, InvoiceBuilder, InvoiceBuilderError};

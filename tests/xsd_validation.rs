@@ -17,6 +17,9 @@
 //! `SAXON`). Without Saxon or the XSLT this check prints a notice and passes;
 //! set `ZUGFERD_REQUIRE_SCHEMATRON=1` to make that a failure.
 
+#[path = "xsd_validation/profiles.rs"]
+mod profiles;
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -185,10 +188,11 @@ const KNOWN_FINDINGS: [&str; 3] = [
     "BuyerTradeParty/PostalTradeAddress)",
 ];
 
-/// Validates against the profile's Schematron rules.
-fn validate_schematron(xml: &str, schema: &Path) {
+/// The findings of the profile's Schematron rules; empty if the check is skipped.
+fn run_schematron(xml: &str, schema: &Path) -> Vec<String> {
     let Some(stylesheet) = find_stylesheet(schema) else {
-        return skip_schematron(format!("no Schematron XSLT next to {}", schema.display()));
+        skip_schematron(format!("no Schematron XSLT next to {}", schema.display()));
+        return Vec::new();
     };
     let saxon = std::env::var_os("SAXON").unwrap_or_else(|| "saxon".into());
     let spawned = Command::new(saxon)
@@ -200,7 +204,10 @@ fn validate_schematron(xml: &str, schema: &Path) {
         .spawn();
     let mut child = match spawned {
         Ok(child) => child,
-        Err(e) => return skip_schematron(format!("Saxon not available: {e}")),
+        Err(e) => {
+            skip_schematron(format!("Saxon not available: {e}"));
+            return Vec::new();
+        }
     };
     child
         .stdin
@@ -217,12 +224,17 @@ fn validate_schematron(xml: &str, schema: &Path) {
         String::from_utf8_lossy(&output.stderr)
     );
 
-    let mut findings = schematron_findings(&svrl);
+    schematron_findings(&svrl)
+}
+
+/// Validates against the profile's Schematron rules, ignoring [`KNOWN_FINDINGS`].
+fn validate_schematron(xml: &str, schema: &Path) {
+    let mut findings = run_schematron(xml, schema);
     findings.retain(|finding| !KNOWN_FINDINGS.iter().any(|known| finding.ends_with(known)));
     assert!(
         findings.is_empty(),
-        "Schematron validation with {} failed:\n{}\n--- generated XML ---\n{}",
-        stylesheet.display(),
+        "Schematron validation against {} failed:\n{}\n--- generated XML ---\n{}",
+        schema.display(),
         findings.join("\n"),
         xml
     );

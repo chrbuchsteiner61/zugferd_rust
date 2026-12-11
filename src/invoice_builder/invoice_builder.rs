@@ -36,6 +36,16 @@ impl std::error::Error for InvoiceBuilderError {
     }
 }
 
+/// Options for building an invoice.
+///
+/// Not yet in effect: the builder stores it but does not read it (see `rework.md`).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct BuildConfig {
+    /// `false`: a field the profile does not allow is an error.
+    /// `true`: the field is left out of the XML.
+    pub silently_drop_fields_below_profile: bool,
+}
+
 #[derive(Serialize, Clone)]
 pub struct InvoiceBuilder<'invoice_builder> {
     //Minimum specification
@@ -116,6 +126,9 @@ pub struct InvoiceBuilder<'invoice_builder> {
     tax_point: Option<TaxPoint<'invoice_builder>>,
     document_charges: Vec<TradeAllowanceCharge<'invoice_builder>>,
     line_details: Vec<InvoiceLineDetails<'invoice_builder>>,
+
+    #[serde(skip)]
+    build_config: BuildConfig,
 }
 
 impl<'invoice_builder> Default for InvoiceBuilder<'invoice_builder> {
@@ -125,6 +138,12 @@ impl<'invoice_builder> Default for InvoiceBuilder<'invoice_builder> {
 }
 
 impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
+    /// Sets the build options. Not yet in effect, see [BuildConfig].
+    pub fn set_build_config(&mut self, config: BuildConfig) -> &mut Self {
+        self.build_config = config;
+        self
+    }
+
     pub fn new() -> Self {
         Self {
             // ??????
@@ -182,7 +201,7 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
             tax_point: None,
             document_charges: Vec::new(),
             line_details: Vec::new(),
-
+            build_config: BuildConfig::default(),
         }
     }
 }

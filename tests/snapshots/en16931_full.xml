@@ -1,0 +1,286 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<rsm:CrossIndustryInvoice xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:qdt="urn:un:unece:uncefact:data:standard:QualifiedDataType:100" xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100" xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100">
+<rsm:ExchangedDocumentContext>
+<ram:BusinessProcessSpecifiedDocumentContextParameter>
+<ram:ID>PROCESS-1</ram:ID>
+</ram:BusinessProcessSpecifiedDocumentContextParameter>
+<ram:GuidelineSpecifiedDocumentContextParameter>
+<ram:ID>urn:cen.eu:en16931:2017</ram:ID>
+</ram:GuidelineSpecifiedDocumentContextParameter>
+</rsm:ExchangedDocumentContext>
+<rsm:ExchangedDocument>
+<ram:ID>INV-1</ram:ID>
+<ram:TypeCode>380</ram:TypeCode>
+<ram:IssueDateTime>
+<udt:DateTimeString format="102">20240810</udt:DateTimeString>
+</ram:IssueDateTime>
+<ram:IncludedNote>
+<ram:Content>Header note</ram:Content>
+</ram:IncludedNote>
+</rsm:ExchangedDocument>
+<rsm:SupplyChainTradeTransaction>
+<ram:IncludedSupplyChainTradeLineItem>
+<ram:AssociatedDocumentLineDocument>
+<ram:LineID>1</ram:LineID>
+</ram:AssociatedDocumentLineDocument>
+<ram:SpecifiedTradeProduct>
+<ram:GlobalID schemeID="0160">4012345678901</ram:GlobalID>
+<ram:SellerAssignedID>SELLER-ITEM</ram:SellerAssignedID>
+<ram:BuyerAssignedID>BUYER-ITEM</ram:BuyerAssignedID>
+<ram:Name>Product</ram:Name>
+<ram:Description>Item description</ram:Description>
+<ram:ApplicableProductCharacteristic>
+<ram:Description>Colour</ram:Description>
+<ram:Value>Blue</ram:Value>
+</ram:ApplicableProductCharacteristic>
+<ram:DesignatedProductClassification>
+<ram:ClassCode listID="STI">CLASS-1</ram:ClassCode>
+</ram:DesignatedProductClassification>
+<ram:OriginTradeCountry>
+<ram:ID>FR</ram:ID>
+</ram:OriginTradeCountry>
+</ram:SpecifiedTradeProduct>
+<ram:SpecifiedLineTradeAgreement>
+<ram:BuyerOrderReferencedDocument>
+<ram:LineID>ORDER-LINE</ram:LineID>
+</ram:BuyerOrderReferencedDocument>
+<ram:GrossPriceProductTradePrice>
+<ram:ChargeAmount>100.00</ram:ChargeAmount>
+</ram:GrossPriceProductTradePrice>
+<ram:NetPriceProductTradePrice>
+<ram:ChargeAmount>100.00</ram:ChargeAmount>
+</ram:NetPriceProductTradePrice>
+</ram:SpecifiedLineTradeAgreement>
+<ram:SpecifiedLineTradeDelivery>
+<ram:BilledQuantity unitCode="H87">1.0000</ram:BilledQuantity>
+</ram:SpecifiedLineTradeDelivery>
+<ram:SpecifiedLineTradeSettlement>
+<ram:ApplicableTradeTax>
+<ram:TypeCode>VAT</ram:TypeCode>
+<ram:CategoryCode>S</ram:CategoryCode>
+<ram:RateApplicablePercent>19.00</ram:RateApplicablePercent>
+</ram:ApplicableTradeTax>
+<ram:BillingSpecifiedPeriod>
+<ram:StartDateTime>
+<udt:DateTimeString format="102">20240701</udt:DateTimeString>
+</ram:StartDateTime>
+<ram:EndDateTime>
+<udt:DateTimeString format="102">20240731</udt:DateTimeString>
+</ram:EndDateTime>
+</ram:BillingSpecifiedPeriod>
+<ram:SpecifiedTradeAllowanceCharge>
+<ram:ChargeIndicator>
+<udt:Indicator>false</udt:Indicator>
+</ram:ChargeIndicator>
+<ram:ActualAmount>1.00</ram:ActualAmount>
+<ram:ReasonCode>95</ram:ReasonCode>
+<ram:Reason>Line discount</ram:Reason>
+</ram:SpecifiedTradeAllowanceCharge>
+<ram:SpecifiedTradeAllowanceCharge>
+<ram:ChargeIndicator>
+<udt:Indicator>true</udt:Indicator>
+</ram:ChargeIndicator>
+<ram:ActualAmount>1.00</ram:ActualAmount>
+<ram:Reason>Line charge</ram:Reason>
+</ram:SpecifiedTradeAllowanceCharge>
+<ram:SpecifiedTradeSettlementLineMonetarySummation>
+<ram:LineTotalAmount>100.00</ram:LineTotalAmount>
+</ram:SpecifiedTradeSettlementLineMonetarySummation>
+<ram:AdditionalReferencedDocument>
+<ram:IssuerAssignedID>LINE-OBJECT</ram:IssuerAssignedID>
+<ram:TypeCode>130</ram:TypeCode>
+<ram:ReferenceTypeCode>ABT</ram:ReferenceTypeCode>
+</ram:AdditionalReferencedDocument>
+<ram:ReceivableSpecifiedTradeAccountingAccount>
+<ram:ID>ACCOUNT-1</ram:ID>
+</ram:ReceivableSpecifiedTradeAccountingAccount>
+</ram:SpecifiedLineTradeSettlement>
+</ram:IncludedSupplyChainTradeLineItem>
+<ram:ApplicableHeaderTradeAgreement>
+<ram:BuyerReference>BUYER-REF</ram:BuyerReference>
+<ram:SellerTradeParty>
+<ram:Name>Seller Corp.</ram:Name>
+<ram:Description>Seller description</ram:Description>
+<ram:SpecifiedLegalOrganization>
+<ram:ID schemeID="0002">SELLER-LEGAL</ram:ID>
+</ram:SpecifiedLegalOrganization>
+<ram:DefinedTradeContact>
+<ram:PersonName>Seller person</ram:PersonName>
+<ram:TelephoneUniversalCommunication>
+<ram:CompleteNumber>+49 1</ram:CompleteNumber>
+</ram:TelephoneUniversalCommunication>
+<ram:EmailURIUniversalCommunication>
+<ram:URIID>seller@example.org</ram:URIID>
+</ram:EmailURIUniversalCommunication>
+</ram:DefinedTradeContact>
+<ram:PostalTradeAddress>
+<ram:PostcodeCode>11111</ram:PostcodeCode>
+<ram:LineOne>Seller street</ram:LineOne>
+<ram:LineTwo>Seller line two</ram:LineTwo>
+<ram:LineThree>Seller line three</ram:LineThree>
+<ram:CityName>Seller city</ram:CityName>
+<ram:CountryID>DE</ram:CountryID>
+<ram:CountrySubDivisionName>Seller region</ram:CountrySubDivisionName>
+</ram:PostalTradeAddress>
+<ram:SpecifiedTaxRegistration>
+<ram:ID schemeID="VA">DE123456789</ram:ID>
+</ram:SpecifiedTaxRegistration>
+</ram:SellerTradeParty>
+<ram:BuyerTradeParty>
+<ram:Name>Buyer Inc.</ram:Name>
+<ram:SpecifiedLegalOrganization>
+<ram:ID schemeID="0002">BUYER-LEGAL</ram:ID>
+</ram:SpecifiedLegalOrganization>
+<ram:DefinedTradeContact>
+<ram:DepartmentName>Buyer department</ram:DepartmentName>
+<ram:TelephoneUniversalCommunication>
+<ram:CompleteNumber>+49 2</ram:CompleteNumber>
+</ram:TelephoneUniversalCommunication>
+<ram:EmailURIUniversalCommunication>
+<ram:URIID>buyer@example.org</ram:URIID>
+</ram:EmailURIUniversalCommunication>
+</ram:DefinedTradeContact>
+<ram:PostalTradeAddress>
+<ram:PostcodeCode>22222</ram:PostcodeCode>
+<ram:LineOne>Buyer street</ram:LineOne>
+<ram:LineTwo>Buyer line two</ram:LineTwo>
+<ram:LineThree>Buyer line three</ram:LineThree>
+<ram:CityName>Buyer city</ram:CityName>
+<ram:CountryID>DE</ram:CountryID>
+<ram:CountrySubDivisionName>Buyer region</ram:CountrySubDivisionName>
+</ram:PostalTradeAddress>
+</ram:BuyerTradeParty>
+<ram:SellerTaxRepresentativeTradeParty>
+<ram:Name>Representative</ram:Name>
+<ram:PostalTradeAddress>
+<ram:PostcodeCode>33333</ram:PostcodeCode>
+<ram:LineOne>Rep street</ram:LineOne>
+<ram:CityName>Berlin</ram:CityName>
+<ram:CountryID>DE</ram:CountryID>
+</ram:PostalTradeAddress>
+<ram:SpecifiedTaxRegistration>
+<ram:ID schemeID="VA">DE222222222</ram:ID>
+</ram:SpecifiedTaxRegistration>
+</ram:SellerTaxRepresentativeTradeParty>
+<ram:SellerOrderReferencedDocument>
+<ram:IssuerAssignedID>SALES-1</ram:IssuerAssignedID>
+</ram:SellerOrderReferencedDocument>
+<ram:BuyerOrderReferencedDocument>
+<ram:IssuerAssignedID>ORDER-1</ram:IssuerAssignedID>
+</ram:BuyerOrderReferencedDocument>
+<ram:AdditionalReferencedDocument>
+<ram:IssuerAssignedID>TENDER-1</ram:IssuerAssignedID>
+<ram:TypeCode>50</ram:TypeCode>
+</ram:AdditionalReferencedDocument>
+<ram:AdditionalReferencedDocument>
+<ram:IssuerAssignedID>OBJECT-1</ram:IssuerAssignedID>
+<ram:TypeCode>130</ram:TypeCode>
+<ram:ReferenceTypeCode>ABT</ram:ReferenceTypeCode>
+</ram:AdditionalReferencedDocument>
+<ram:AdditionalReferencedDocument>
+<ram:IssuerAssignedID>DOC-1</ram:IssuerAssignedID>
+<ram:URIID>https://example.org/doc</ram:URIID>
+<ram:TypeCode>916</ram:TypeCode>
+<ram:Name>Attachment</ram:Name>
+<ram:AttachmentBinaryObject mimeCode="text/csv" filename="doc.csv">aGVsbG8=</ram:AttachmentBinaryObject>
+</ram:AdditionalReferencedDocument>
+<ram:SpecifiedProcuringProject>
+<ram:ID>PROJECT-1</ram:ID>
+<ram:Name>Project</ram:Name>
+</ram:SpecifiedProcuringProject>
+</ram:ApplicableHeaderTradeAgreement>
+<ram:ApplicableHeaderTradeDelivery>
+<ram:ShipToTradeParty>
+<ram:PostalTradeAddress>
+<ram:PostcodeCode>33333</ram:PostcodeCode>
+<ram:LineOne>Ship street</ram:LineOne>
+<ram:CityName>Berlin</ram:CityName>
+<ram:CountryID>DE</ram:CountryID>
+</ram:PostalTradeAddress>
+</ram:ShipToTradeParty>
+<ram:ActualDeliverySupplyChainEvent>
+<ram:OccurrenceDateTime>
+<udt:DateTimeString format="102">20240706</udt:DateTimeString>
+</ram:OccurrenceDateTime>
+</ram:ActualDeliverySupplyChainEvent>
+<ram:ReceivingAdviceReferencedDocument>
+<ram:IssuerAssignedID>RECEIPT-1</ram:IssuerAssignedID>
+</ram:ReceivingAdviceReferencedDocument>
+</ram:ApplicableHeaderTradeDelivery>
+<ram:ApplicableHeaderTradeSettlement>
+<ram:TaxCurrencyCode>CHF</ram:TaxCurrencyCode>
+<ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>
+<ram:SpecifiedTradeSettlementPaymentMeans>
+<ram:TypeCode>58</ram:TypeCode>
+<ram:Information>Payment info</ram:Information>
+<ram:ApplicableTradeSettlementFinancialCard>
+<ram:ID>CARD-1</ram:ID>
+<ram:CardholderName>Card holder</ram:CardholderName>
+</ram:ApplicableTradeSettlementFinancialCard>
+<ram:PayerPartyDebtorFinancialAccount>
+<ram:IBANID>DE89370400440532013000</ram:IBANID>
+</ram:PayerPartyDebtorFinancialAccount>
+<ram:PayeePartyCreditorFinancialAccount>
+<ram:IBANID>DE02120300000000202051</ram:IBANID>
+<ram:AccountName>Account name</ram:AccountName>
+</ram:PayeePartyCreditorFinancialAccount>
+<ram:PayeeSpecifiedCreditorFinancialInstitution>
+<ram:BICID>COBADEFFXXX</ram:BICID>
+</ram:PayeeSpecifiedCreditorFinancialInstitution>
+</ram:SpecifiedTradeSettlementPaymentMeans>
+<ram:ApplicableTradeTax>
+<ram:CalculatedAmount>19.00</ram:CalculatedAmount>
+<ram:TypeCode>VAT</ram:TypeCode>
+<ram:BasisAmount>100.00</ram:BasisAmount>
+<ram:CategoryCode>S</ram:CategoryCode>
+<ram:TaxPointDate>
+<udt:DateString format="102">20240801</udt:DateString>
+</ram:TaxPointDate>
+<ram:RateApplicablePercent>19.00</ram:RateApplicablePercent>
+</ram:ApplicableTradeTax>
+<ram:SpecifiedTradeAllowanceCharge>
+<ram:ChargeIndicator>
+<udt:Indicator>false</udt:Indicator>
+</ram:ChargeIndicator>
+<ram:ActualAmount>5.00</ram:ActualAmount>
+<ram:ReasonCode>95</ram:ReasonCode>
+<ram:Reason>Document discount</ram:Reason>
+<ram:CategoryTradeTax>
+<ram:TypeCode>VAT</ram:TypeCode>
+<ram:CategoryCode>S</ram:CategoryCode>
+<ram:RateApplicablePercent>19.00</ram:RateApplicablePercent>
+</ram:CategoryTradeTax>
+</ram:SpecifiedTradeAllowanceCharge>
+<ram:SpecifiedTradeAllowanceCharge>
+<ram:ChargeIndicator>
+<udt:Indicator>true</udt:Indicator>
+</ram:ChargeIndicator>
+<ram:ActualAmount>5.00</ram:ActualAmount>
+<ram:ReasonCode>AA</ram:ReasonCode>
+<ram:Reason>Document charge</ram:Reason>
+<ram:CategoryTradeTax>
+<ram:TypeCode>VAT</ram:TypeCode>
+<ram:CategoryCode>S</ram:CategoryCode>
+<ram:RateApplicablePercent>19.00</ram:RateApplicablePercent>
+</ram:CategoryTradeTax>
+</ram:SpecifiedTradeAllowanceCharge>
+<ram:SpecifiedTradePaymentTerms>
+<ram:DueDateDateTime>
+<udt:DateTimeString format="102">20250412</udt:DateTimeString>
+</ram:DueDateDateTime>
+<ram:DirectDebitMandateID>MANDATE-1</ram:DirectDebitMandateID>
+</ram:SpecifiedTradePaymentTerms>
+<ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+<ram:LineTotalAmount>100.00</ram:LineTotalAmount>
+<ram:ChargeTotalAmount>5.00</ram:ChargeTotalAmount>
+<ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount>
+<ram:TaxBasisTotalAmount>100.00</ram:TaxBasisTotalAmount>
+<ram:TaxTotalAmount currencyID="EUR">19.00</ram:TaxTotalAmount>
+<ram:TaxTotalAmount currencyID="CHF">18.00</ram:TaxTotalAmount>
+<ram:GrandTotalAmount>119.00</ram:GrandTotalAmount>
+<ram:TotalPrepaidAmount>10.00</ram:TotalPrepaidAmount>
+<ram:DuePayableAmount>109.00</ram:DuePayableAmount>
+</ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+</ram:ApplicableHeaderTradeSettlement>
+</rsm:SupplyChainTradeTransaction>
+</rsm:CrossIndustryInvoice>
