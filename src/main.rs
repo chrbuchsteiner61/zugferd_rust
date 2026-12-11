@@ -165,7 +165,7 @@ fn main() {
             },
             specified_trade_settlement_line_monetary_summation:
                 SpecifiedTradeSettlementLineMonetarySummation {
-                    line_total_amount: 119.0,
+                    line_total_amount: 100.0,
                 },
             specified_trade_allowance_charge: Vec::new(),
         },
@@ -173,7 +173,7 @@ fn main() {
 
     invoice_builder.add_supply_chain_trade_line_item(IncludedSupplyChainTradeLineItem {
         associated_document_line_document: AssociatedDocumentLineDocument {
-            line_id: "1",
+            line_id: "2",
             included_note: None,
         },
         specified_trade_product: SpecifiedTradeProduct {

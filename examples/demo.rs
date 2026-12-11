@@ -1,7 +1,8 @@
 use zugferd::components::enums::unit_code::UnitCode;
 use zugferd::{
-    ApplicableTradeTax, BilledQuantity, CountryCode, CurrencyCode, InvoiceBuilder, InvoiceTypeCode,
-    NetPriceProductTradePrice, SpecificationLevel, SpecifiedTradeSettlementLineMonetarySummation,
+    ApplicableTradeTax, BilledQuantity, BuildConfig, CountryCode, CurrencyCode, InvoiceBuilder,
+    InvoiceTypeCode, NetPriceProductTradePrice, SpecificationLevel,
+    SpecifiedTradeSettlementLineMonetarySummation,
 };
 // For Basic specification
 use zugferd::{
@@ -11,7 +12,7 @@ use zugferd::{
     SpecifiedTradeProduct,
 };
 
-fn main() {
+fn main() -> Result<(), String> {
     //Initialize and pass first data
     let mut invoice_builder = InvoiceBuilder::new();
 
@@ -63,7 +64,7 @@ fn main() {
         Err(e) => {
             //Check what is missing
             println!("I want this: {}", e);
-            return;
+            return Err(e);
         }
     }
 
@@ -173,7 +174,7 @@ fn main() {
 
     invoice_builder.add_supply_chain_trade_line_item(IncludedSupplyChainTradeLineItem {
         associated_document_line_document: AssociatedDocumentLineDocument {
-            line_id: "1",
+            line_id: "2",
             included_note: None,
         },
         specified_trade_product: SpecifiedTradeProduct {
@@ -222,23 +223,32 @@ fn main() {
         },
     });
 
-    //Convert the instance to an actual XML string
-    let mut xml_string: String = String::new();
-
-    match invoice_builder.to_xml_string(SpecificationLevel::Basic) {
-        Ok(string_returned_by_function) => {
-            xml_string = string_returned_by_function;
-        }
-        Err(e) => {
-            println!("Something happened at the XML generation: {}", e);
-        }
+    // Convert the instance to XML, once per profile. Minimum and Basic WL do not
+    // allow all of the data set above, so it is left out for them. Without
+    // `silently_drop_fields_below_profile` they would return an error instead.
+    for (level, drop_fields, file) in [
+        (
+            SpecificationLevel::Minimum,
+            true,
+            "examples/generated_minimum.xml",
+        ),
+        (
+            SpecificationLevel::BasicWithoutLines,
+            true,
+            "examples/generated_basic_wl.xml",
+        ),
+        (
+            SpecificationLevel::Basic,
+            false,
+            "examples/generated_basic.xml",
+        ),
+    ] {
+        invoice_builder.set_build_config(BuildConfig {
+            silently_drop_fields_below_profile: drop_fields,
+        });
+        let xml = invoice_builder.clone().to_xml_string(level)?;
+        zugferd::components::functions::write_xml_to_file(xml, file, true)?;
     }
 
-    //println!("Generated ZUGFeRD XML: {}",xml_string);
-
-    let _ = zugferd::components::functions::write_xml_to_file(
-        xml_string,
-        "examples/generated_basic.xml",
-        true,
-    );
+    Ok(())
 }

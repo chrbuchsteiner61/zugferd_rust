@@ -1144,3 +1144,21 @@ fn basic_wl_without_applicable_trade_tax_is_rejected() {
         .to_string();
     assert!(err.contains("Applicable trade tax not set"));
 }
+
+/// The example programs write these files; regenerate them with
+/// `cargo run --example demo` and `cargo run --example en16931_demo`.
+#[test]
+fn generated_examples_validate() {
+    for (file, schema_suffix) in [
+        ("generated_minimum.xml", "MINIMUM"),
+        ("generated_basic_wl.xml", "BASICWL"),
+        ("generated_basic.xml", "BASIC"),
+        ("generated_en16931.xml", "EN16931"),
+    ] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("examples")
+            .join(file);
+        let xml = std::fs::read_to_string(&path).unwrap();
+        validate(&xml, schema_suffix);
+    }
+}
