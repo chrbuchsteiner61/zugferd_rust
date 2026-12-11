@@ -179,15 +179,6 @@ fn schematron_findings(svrl: &str) -> Vec<String> {
         .collect()
 }
 
-/// Crate bugs that are still open; see `rework.md`. Step 6 removes this list.
-const KNOWN_FINDINGS: [&str; 3] = [
-    // Line VAT amounts are written although no profile uses them.
-    "SpecifiedLineTradeSettlement/ApplicableTradeTax/CalculatedAmount)",
-    "SpecifiedLineTradeSettlement/ApplicableTradeTax/BasisAmount)",
-    // Minimum has no buyer address.
-    "BuyerTradeParty/PostalTradeAddress)",
-];
-
 /// The findings of the profile's Schematron rules; empty if the check is skipped.
 fn run_schematron(xml: &str, schema: &Path) -> Vec<String> {
     let Some(stylesheet) = find_stylesheet(schema) else {
@@ -227,10 +218,9 @@ fn run_schematron(xml: &str, schema: &Path) -> Vec<String> {
     schematron_findings(&svrl)
 }
 
-/// Validates against the profile's Schematron rules, ignoring [`KNOWN_FINDINGS`].
+/// Validates against the profile's Schematron rules.
 fn validate_schematron(xml: &str, schema: &Path) {
-    let mut findings = run_schematron(xml, schema);
-    findings.retain(|finding| !KNOWN_FINDINGS.iter().any(|known| finding.ends_with(known)));
+    let findings = run_schematron(xml, schema);
     assert!(
         findings.is_empty(),
         "Schematron validation against {} failed:\n{}\n--- generated XML ---\n{}",
@@ -308,7 +298,6 @@ fn line_item(
     quantity: f64,
 ) -> IncludedSupplyChainTradeLineItem<'static> {
     let basis = net_price * quantity;
-    let tax = basis * 0.19;
     IncludedSupplyChainTradeLineItem {
         associated_document_line_document: AssociatedDocumentLineDocument {
             line_id,
@@ -346,10 +335,10 @@ fn line_item(
             buyer_accounting_reference: None,
             applicable_trade_tax: ApplicableTradeTax {
                 tax_point: None,
-                calculated_amount: Some(tax),
+                calculated_amount: None,
                 type_code: "VAT",
                 category_code: VATCategoryCode::StandardRate,
-                basis_amount: Some(basis),
+                basis_amount: None,
                 rate_applicable_percent: Some(19.0),
                 exemption_reason: None,
                 exemption_reason_code: None,
@@ -541,7 +530,7 @@ fn prepaid_amount_is_rejected_for_minimum() {
     let error = builder
         .to_xml_string(SpecificationLevel::Minimum)
         .unwrap_err();
-    assert!(error.contains("Total prepaid amount requires Basic Without Lines or higher"));
+    assert!(error.contains("BT-113 prepaid amount (requires BasicWithoutLines or higher)"));
 }
 
 #[test]
@@ -638,8 +627,7 @@ fn minimum_rejects_document_allowances() {
         },
     });
     let error = builder.build(level).unwrap_err();
-    assert!(error
-        .contains("Document-level allowances and charges require Basic Without Lines or higher"));
+    assert!(error.contains("BG-20 document allowance (requires BasicWithoutLines or higher)"));
 }
 
 #[test]
@@ -844,13 +832,13 @@ fn profile_is_checked_on_build_and_on_serialization() {
     assert!(builder
         .build(SpecificationLevel::Basic)
         .unwrap_err()
-        .contains("require the EN 16931 or XRechnung profile"));
+        .contains("BT-11 project reference (requires En16931 or higher)"));
     let mut invoice = builder.build(SpecificationLevel::En16931).unwrap();
     invoice.context.guideline.id = SpecificationLevel::Minimum;
     assert!(invoice
         .to_xml_string()
         .unwrap_err()
-        .contains("require the EN 16931 or XRechnung profile"));
+        .contains("BT-11 project reference (requires En16931 or higher)"));
 }
 
 #[test]
@@ -1043,7 +1031,7 @@ fn builder_contact_setters_share_one_contact_per_party() {
     assert!(builder
         .build(SpecificationLevel::Basic)
         .unwrap_err()
-        .contains("require the EN 16931 or XRechnung profile"));
+        .contains("BT-41 seller contact name (requires En16931 or higher)"));
 }
 
 #[test]
@@ -1101,7 +1089,6 @@ fn vat_exemption_setters_update_only_the_first_breakdown() {
     let tax = &mut exempt.specified_line_trade_settlement.applicable_trade_tax;
     tax.category_code = VATCategoryCode::ExemptFromTax;
     tax.rate_applicable_percent = Some(0.0);
-    tax.calculated_amount = Some(0.0);
     builder.add_supply_chain_trade_line_item(exempt);
     set_totals(&mut builder, 150.0, 0.0, 0.0, 19.0);
     builder

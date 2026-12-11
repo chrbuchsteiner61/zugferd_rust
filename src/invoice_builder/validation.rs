@@ -56,22 +56,12 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
             error_text += "Invoice currency code not set\n";
         }
 
-        if specification_level < SpecificationLevel::BasicWithoutLines
-            && !self.specified_trade_allowance_charge.is_empty()
-        {
-            error_text +=
-                "Document-level allowances and charges require Basic Without Lines or higher\n";
-        }
-        if specification_level < SpecificationLevel::BasicWithoutLines
-            && self.monetary_summation.total_prepaid_amount.is_some()
-        {
-            error_text += "Total prepaid amount requires Basic Without Lines or higher\n";
-        }
         let card_selected = matches!(
             self.specified_trade_settlement_payment_means_type_code,
             Some("48" | "54" | "55")
         ) || self.applicable_settlement_financial_card.is_some();
         if card_selected
+            && specification_level >= SpecificationLevel::En16931
             && self
                 .applicable_settlement_financial_card
                 .as_ref()
@@ -108,6 +98,10 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
 
             if self.buyers_postal_trade_address.city_name.is_none() {
                 error_text += "Buyers postal trade address: City name not set\n";
+            }
+
+            if self.buyers_postal_trade_address.country_id == CountryCode::NotSet {
+                error_text += "Buyers postal trade address: Country code (BT-55) not set\n";
             }
 
             if self.occurrence_date.is_none() {

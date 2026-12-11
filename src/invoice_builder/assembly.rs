@@ -1,6 +1,8 @@
 use super::{InvoiceBuilder, InvoiceBuilderError};
+use crate::components::enums::country_code::CountryCode;
 use crate::components::enums::payment_means_code::PaymentMeansCode;
 use crate::components::enums::specification_level::SpecificationLevel;
+use crate::components::structs::profile;
 use crate::components::structs::*;
 
 /// Treats empty or whitespace-only strings as absent so they are omitted from the XML.
@@ -8,31 +10,19 @@ fn non_empty(value: Option<&str>) -> Option<&str> {
     value.filter(|v| !v.trim().is_empty())
 }
 
-impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
-    fn has_additional_fields(&self) -> bool {
-        self.sellers_defined_trade_contact
-            .as_ref()
-            .and_then(|contact| contact.email)
-            .is_some()
-            || self
-                .buyers_defined_trade_contact
-                .as_ref()
-                .and_then(|contact| contact.email)
-                .is_some()
-            || self.seller_region.is_some()
-            || self.buyer_region.is_some()
-            || self.tax_representative.is_some()
-            || self.ship_to.is_some()
-            || self.seller_order_reference.is_some()
-            || self.tender_reference.is_some()
-            || self.object_reference.is_some()
-            || !self.supporting_documents.is_empty()
-            || self.project.is_some()
-            || self.receiving_advice_reference.is_some()
-            || self.accounting_currency_tax.is_some()
-            || self.tax_point.is_some()
-    }
+fn legal_organization<'a>(
+    id: Option<&'a str>,
+    trading_business_name: Option<&'a str>,
+) -> Option<SpecifiedLegalOrganization<'a>> {
+    let id = non_empty(id).map(LegalOrganizationID::new);
+    let trading_business_name = non_empty(trading_business_name);
+    (id.is_some() || trading_business_name.is_some()).then_some(SpecifiedLegalOrganization {
+        id,
+        trading_business_name,
+    })
+}
 
+impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
     // What the whole crate is actually about
     pub fn to_xml_string(
         mut self,
@@ -44,18 +34,17 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
     }
 
     //Build itself
+    /// Builds an invoice for a profile. A field the profile does not allow is
+    /// an error, unless [BuildConfig](super::BuildConfig) says to leave it out.
     pub fn build(
         &mut self,
         specification_level: SpecificationLevel,
     ) -> Result<Invoice<'invoice_builder>, String> {
-        let supported = matches!(
-            specification_level,
-            SpecificationLevel::En16931 | SpecificationLevel::XRechnung
-        );
-        if self.has_additional_fields() && !supported {
-            return Err("EN 16931 fields require the EN 16931 or XRechnung profile".into());
+        let mut invoice = self.build_base(specification_level)?;
+        let found = profile::restrict(&mut invoice);
+        if !found.is_empty() && !self.build_config.silently_drop_fields_below_profile {
+            return Err(profile::error_message(specification_level, &found));
         }
-        let invoice = self.build_base(specification_level)?;
         invoice.validate()?;
         Ok(invoice)
     }
@@ -135,14 +124,13 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         monetary_summation.tax_total_amount =
             Some(TaxTotalAmount::new(invoice_currency_code, tax_total_amount));
 
-        // Below EN 16931 the contacts and the seller description are left out.
-        let en16931 = matches!(
-            specification_level,
-            SpecificationLevel::En16931 | SpecificationLevel::XRechnung
-        );
         monetary_summation.accounting_tax_total_amount = self.accounting_currency_tax.clone();
         let mut applicable_trade_tax = self.applicable_trade_tax.clone();
         if let Some(tax_point) = self.tax_point {
+            // Kept so that a profile without a VAT breakdown reports it.
+            if applicable_trade_tax.is_empty() {
+                applicable_trade_tax.push(ApplicableTradeTax::default());
+            }
             for tax in &mut applicable_trade_tax {
                 tax.tax_point = Some(tax_point);
             }
@@ -197,12 +185,12 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
                                 InvoiceBuilderError::MissingField("sellers_name".to_string())
                             })
                             .map_err(|error| error.to_string())?,
-                        description: self.sellers_description.filter(|_| en16931),
-                        contact: self.sellers_defined_trade_contact.clone().filter(|_| en16931),
-                        specified_legal_organization: non_empty(self.sellers_specified_legal_organization)
-                            .map(|v| SpecifiedLegalOrganization {
-                                id: LegalOrganizationID::new(v),
-                            }),
+                        description: self.sellers_description,
+                        contact: self.sellers_defined_trade_contact.clone(),
+                        specified_legal_organization: legal_organization(
+                            self.sellers_specified_legal_organization,
+                            self.seller_trade_party_trading_business_name,
+                        ),
                         postal_trade_address: PostalTradeAddress {
                             country_id: self.sellers_postal_trade_address.country_id,
                             postcode_code: non_empty(self.sellers_postal_trade_address.postcode_code),
@@ -232,13 +220,12 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
                                 InvoiceBuilderError::MissingField("buyers_name".to_string())
                             })
                             .map_err(|error| error.to_string())?,
-                        contact: self.buyers_defined_trade_contact.clone().filter(|_| en16931),
-                        specified_legal_organization: non_empty(self.buyers_specified_legal_organization).map(
-                            |v| SpecifiedLegalOrganization {
-                                id: LegalOrganizationID::new(v),
-                            },
+                        contact: self.buyers_defined_trade_contact.clone(),
+                        specified_legal_organization: legal_organization(
+                            self.buyers_specified_legal_organization,
+                            self.buyer_trade_party_trading_business_name,
                         ),
-                        postal_trade_address: PostalTradeAddress {
+                        postal_trade_address: Some(PostalTradeAddress {
                             country_id: self.buyers_postal_trade_address.country_id,
                             postcode_code: non_empty(self.buyers_postal_trade_address.postcode_code),
                             line_one: non_empty(self.buyers_postal_trade_address.line_one),
@@ -246,7 +233,21 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
                             line_three: non_empty(self.buyers_postal_trade_address.line_three),
                             city_name: non_empty(self.buyers_postal_trade_address.city_name),
                             region: self.buyer_region,
-                        },
+                        })
+                        .filter(|address| {
+                            // No address at all if nothing of it was set.
+                            address.country_id != CountryCode::NotSet
+                                || [
+                                    address.postcode_code,
+                                    address.line_one,
+                                    address.line_two,
+                                    address.line_three,
+                                    address.city_name,
+                                    address.region,
+                                ]
+                                .iter()
+                                .any(Option::is_some)
+                        }),
                     },
                     tax_representative: self.tax_representative.clone(),
                     seller_order_reference: self.seller_order_reference,

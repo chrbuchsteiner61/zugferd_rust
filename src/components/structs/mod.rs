@@ -4,6 +4,7 @@ mod delivery;
 mod invoice;
 mod line_item;
 mod payment;
+pub(crate) mod profile;
 mod serde_helpers;
 mod settlement;
 mod xml_cleanup;

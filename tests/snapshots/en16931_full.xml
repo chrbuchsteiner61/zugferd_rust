@@ -22,6 +22,9 @@
 <ram:IncludedSupplyChainTradeLineItem>
 <ram:AssociatedDocumentLineDocument>
 <ram:LineID>1</ram:LineID>
+<ram:IncludedNote>
+<ram:Content>Line note</ram:Content>
+</ram:IncludedNote>
 </ram:AssociatedDocumentLineDocument>
 <ram:SpecifiedTradeProduct>
 <ram:GlobalID schemeID="0160">4012345678901</ram:GlobalID>
@@ -103,6 +106,7 @@
 <ram:Description>Seller description</ram:Description>
 <ram:SpecifiedLegalOrganization>
 <ram:ID schemeID="0002">SELLER-LEGAL</ram:ID>
+<ram:TradingBusinessName>Seller trading</ram:TradingBusinessName>
 </ram:SpecifiedLegalOrganization>
 <ram:DefinedTradeContact>
 <ram:PersonName>Seller person</ram:PersonName>
@@ -130,6 +134,7 @@
 <ram:Name>Buyer Inc.</ram:Name>
 <ram:SpecifiedLegalOrganization>
 <ram:ID schemeID="0002">BUYER-LEGAL</ram:ID>
+<ram:TradingBusinessName>Buyer trading</ram:TradingBusinessName>
 </ram:SpecifiedLegalOrganization>
 <ram:DefinedTradeContact>
 <ram:DepartmentName>Buyer department</ram:DepartmentName>

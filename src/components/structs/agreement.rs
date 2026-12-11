@@ -107,8 +107,14 @@ impl<'invoice> LegalOrganizationID<'invoice> {
 
 #[derive(Serialize, Clone, Debug)]
 pub struct SpecifiedLegalOrganization<'invoice> {
-    #[serde(rename = "ram:ID")]
-    pub id: LegalOrganizationID<'invoice>,
+    #[serde(rename = "ram:ID", skip_serializing_if = "Option::is_none")]
+    pub id: Option<LegalOrganizationID<'invoice>>,
+    /// BT-28 for the seller, BT-45 for the buyer.
+    #[serde(
+        rename = "ram:TradingBusinessName",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub trading_business_name: Option<&'invoice str>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -206,8 +212,12 @@ pub struct BuyerTradeParty<'invoice> {
         skip_serializing_if = "Option::is_none"
     )]
     pub contact: Option<TradeContact<'invoice>>,
-    #[serde(rename = "ram:PostalTradeAddress")]
-    pub postal_trade_address: PostalTradeAddress<'invoice>,
+    /// BG-8
+    #[serde(
+        rename = "ram:PostalTradeAddress",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub postal_trade_address: Option<PostalTradeAddress<'invoice>>,
 }
 
 /// Composite struct for trade contact information (person, department, phone)

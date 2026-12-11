@@ -5,7 +5,7 @@ use crate::components::enums::{
 use chrono::NaiveDate;
 use serde::Serialize;
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Clone, Debug)]
 pub struct DocumentContext<'invoice> {
     #[serde(
         rename = "ram:BusinessProcessSpecifiedDocumentContextParameter",
@@ -16,7 +16,7 @@ pub struct DocumentContext<'invoice> {
     pub guideline: Guideline,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Clone, Debug)]
 pub struct Document<'invoice> {
     #[serde(rename = "ram:ID")]
     pub id: &'invoice str,

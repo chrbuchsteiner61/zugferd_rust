@@ -37,8 +37,6 @@ impl std::error::Error for InvoiceBuilderError {
 }
 
 /// Options for building an invoice.
-///
-/// Not yet in effect: the builder stores it but does not read it (see `rework.md`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct BuildConfig {
     /// `false`: a field the profile does not allow is an error.
@@ -136,7 +134,7 @@ impl<'invoice_builder> Default for InvoiceBuilder<'invoice_builder> {
 }
 
 impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
-    /// Sets the build options. Not yet in effect, see [BuildConfig].
+    /// Sets the build options.
     pub fn set_build_config(&mut self, config: BuildConfig) -> &mut Self {
         self.build_config = config;
         self
@@ -206,6 +204,7 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
 mod test {
     use super::*;
     use crate::components::enums::country_code::CountryCode;
+    use crate::components::enums::unit_code::UnitCode;
 
     #[test]
     /// Tests if a minimum invoice can be built without specifying the legal organization
@@ -248,7 +247,7 @@ mod test {
     #[test]
     fn test_payment_account_details_are_emitted() {
         let specification_level =
-            crate::components::enums::specification_level::SpecificationLevel::Minimum;
+            crate::components::enums::specification_level::SpecificationLevel::En16931;
 
         let sum_net = 100.0;
         let tax = sum_net * 19.0 / 100.0;
@@ -276,6 +275,7 @@ mod test {
             .set_payee_account_name("Someone's Account")
             .set_payee_financial_account_proprietary_id("ACC-123")
             .set_payee_financial_institution_bic_id("COBADEFFXXX");
+        set_required_en16931_data(&mut invoice_builder);
         let xml = invoice_builder.to_xml_string(specification_level).unwrap();
 
         assert!(xml.contains("<ram:TypeCode>30</ram:TypeCode>"));
@@ -289,7 +289,7 @@ mod test {
     #[test]
     fn test_payment_means_fields_are_emitted_without_account_details() {
         let specification_level =
-            crate::components::enums::specification_level::SpecificationLevel::Minimum;
+            crate::components::enums::specification_level::SpecificationLevel::En16931;
 
         let mut invoice_builder = InvoiceBuilder::new();
         invoice_builder
@@ -311,12 +311,83 @@ mod test {
             .set_specified_trade_settlement_payment_means_type_code("58")
             .set_specified_trade_settlement_payment_means_information("SEPA transfer")
             .set_financial_card_id("CARD-123")
-            .set_financial_cardholder_name("Invoice Buyer");
+            .set_financial_cardholder_name("Invoice Buyer")
+            // BR-61: a credit transfer needs the payee account.
+            .set_payee_ibanid("DE02120300000000202051");
 
+        set_required_en16931_data(&mut invoice_builder);
         let xml = invoice_builder.to_xml_string(specification_level).unwrap();
         assert!(xml.contains("<ram:TypeCode>58</ram:TypeCode>"));
         assert!(xml.contains("<ram:Information>SEPA transfer</ram:Information>"));
         assert!(xml.contains("<ram:ID>CARD-123</ram:ID>"));
         assert!(xml.contains("<ram:CardholderName>Invoice Buyer</ram:CardholderName>"));
+    }
+
+    fn set_required_en16931_data(builder: &mut InvoiceBuilder<'_>) {
+        let date = chrono::NaiveDate::from_ymd_opt(2024, 8, 10).unwrap();
+        builder
+            .set_sellers_postal_trade_address_line_one("Best street")
+            .set_sellers_postal_trade_address_postcode_code("66666")
+            .set_sellers_postal_trade_address_city_name("Hometown")
+            .set_buyers_postal_trade_address_country_code(CountryCode::Germany)
+            .set_buyers_postal_trade_address_line_one("Main street")
+            .set_buyers_postal_trade_address_postcode_code("77777")
+            .set_buyers_postal_trade_address_city_name("Springfield")
+            .set_buyers_order_specified_document("OD-1")
+            .set_occurrence_date(date)
+            .set_specified_trade_payment_terms_due_date(date)
+            .set_applicable_trade_tax_basis_amount(100.0)
+            .set_applicable_trade_tax_calculated_amount(19.0)
+            .set_applicable_trade_tax_rate_applicable_percent(19.0)
+            .set_monetary_summation_line_total_amount(100.0)
+            .set_monetary_summation_charge_total_amount(0.0)
+            .set_monetary_summation_allowance_total_amount(0.0)
+            .add_supply_chain_trade_line_item(line_item());
+    }
+
+    fn line_item() -> IncludedSupplyChainTradeLineItem<'static> {
+        IncludedSupplyChainTradeLineItem {
+            associated_document_line_document: AssociatedDocumentLineDocument {
+                line_id: "1",
+                included_note: None,
+            },
+            specified_trade_product: SpecifiedTradeProduct {
+                global_id: None,
+                seller_assigned_id: None,
+                buyer_assigned_id: None,
+                name: "Product 1",
+                description: None,
+                characteristics: Vec::new(),
+                classifications: Vec::new(),
+                origin_country: None,
+            },
+            specified_line_trade_agreement: SpecifiedLineTradeAgreement {
+                buyer_order_line_id: None,
+                gross_price_product_trade_price: None,
+                net_price_product_trade_price: NetPriceProductTradePrice {
+                    charge_amount: 100.0,
+                },
+            },
+            specified_line_trade_delivery: SpecifiedLineTradeDelivery {
+                billed_quantity: BilledQuantity {
+                    value: 1.0,
+                    unit_code: UnitCode::Piece,
+                },
+            },
+            specified_line_trade_settlement: SpecifiedLineTradeSettlement {
+                applicable_trade_tax: ApplicableTradeTax {
+                    rate_applicable_percent: Some(19.0),
+                    ..Default::default()
+                },
+                billing_period: None,
+                specified_trade_allowance_charge: Vec::new(),
+                specified_trade_settlement_line_monetary_summation:
+                    SpecifiedTradeSettlementLineMonetarySummation {
+                        line_total_amount: 100.0,
+                    },
+                object_reference: None,
+                buyer_accounting_reference: None,
+            },
+        }
     }
 }

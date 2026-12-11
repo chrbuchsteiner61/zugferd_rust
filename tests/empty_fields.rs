@@ -3,8 +3,8 @@
 use zugferd::components::enums::identifier_scheme_code::IdentifierSchemeCode;
 use zugferd::components::enums::unit_code::UnitCode;
 use zugferd::{
-    ApplicableTradeTax, AssociatedDocumentLineDocument, BilledQuantity, CountryCode, CurrencyCode,
-    GlobalID, IncludedSupplyChainTradeLineItem, InvoiceBuilder, InvoiceTypeCode,
+    ApplicableTradeTax, AssociatedDocumentLineDocument, BilledQuantity, BuildConfig, CountryCode,
+    CurrencyCode, GlobalID, IncludedSupplyChainTradeLineItem, InvoiceBuilder, InvoiceTypeCode,
     NetPriceProductTradePrice, SpecificationLevel, SpecifiedLineTradeAgreement,
     SpecifiedLineTradeDelivery, SpecifiedLineTradeSettlement, SpecifiedTradeProduct,
     SpecifiedTradeSettlementLineMonetarySummation, VATCategoryCode,
@@ -60,12 +60,12 @@ fn non_empty_strings_are_kept() {
 
 #[test]
 fn payment_card_id_is_emitted_without_cardholder_name() {
-    let mut builder = minimum_builder("", "");
+    let mut builder = full_builder();
     builder
         .set_specified_trade_settlement_payment_means_type_code("54")
         .set_financial_card_id("CARD-123");
 
-    let xml = builder.to_xml_string(SpecificationLevel::Minimum).unwrap();
+    let xml = builder.to_xml_string(SpecificationLevel::En16931).unwrap();
     assert!(
         xml.contains("<ram:ApplicableTradeSettlementFinancialCard><ram:ID>CARD-123</ram:ID></ram:ApplicableTradeSettlementFinancialCard>"),
         "{xml}"
@@ -90,10 +90,13 @@ fn payer_and_payee_ibans_are_omitted_when_blank() {
 
 #[test]
 fn payer_and_payee_ibans_remain_separate_optional_fields() {
-    let mut payer_only = minimum_builder("", "");
-    payer_only.set_payer_financial_account_ibanid("DE89370400440532013000");
+    let mut payer_only = without_lines_builder();
+    // Direct debit: without a type code the builder assumes a credit transfer.
+    payer_only
+        .set_specified_trade_settlement_payment_means_type_code("59")
+        .set_payer_financial_account_ibanid("DE89370400440532013000");
     let payer_xml = payer_only
-        .to_xml_string(SpecificationLevel::Minimum)
+        .to_xml_string(SpecificationLevel::BasicWithoutLines)
         .expect("payer IBAN-only invoice should build");
     assert!(
         payer_xml.contains("PayerPartyDebtorFinancialAccount"),
@@ -104,10 +107,10 @@ fn payer_and_payee_ibans_remain_separate_optional_fields() {
         "{payer_xml}"
     );
 
-    let mut payee_only = minimum_builder("", "");
+    let mut payee_only = without_lines_builder();
     payee_only.set_payee_financial_account_ibanid("DE02120300000000202051");
     let payee_xml = payee_only
-        .to_xml_string(SpecificationLevel::Minimum)
+        .to_xml_string(SpecificationLevel::BasicWithoutLines)
         .expect("payee IBAN-only invoice should build");
     assert!(
         !payee_xml.contains("PayerPartyDebtorFinancialAccount"),
@@ -126,7 +129,7 @@ fn both_ibans_are_optional_from_basic_wl_and_higher() {
         SpecificationLevel::Basic,
         SpecificationLevel::En16931,
     ] {
-        let xml = full_builder()
+        let xml = without_lines_builder()
             .to_xml_string(level)
             .expect("BASIC WL and higher profiles should allow missing IBANs");
         assert!(!xml.contains("PayerPartyDebtorFinancialAccount"), "{xml}");
@@ -139,7 +142,7 @@ fn both_ibans_are_optional_from_basic_wl_and_higher() {
 fn direct_debit_mandate_and_due_date_can_be_set_in_either_order() {
     let due_date = date(2025, 4, 12);
     for mandate_first in [true, false] {
-        let mut builder = minimum_builder("", "");
+        let mut builder = without_lines_builder();
         if mandate_first {
             builder.set_specified_trade_payment_terms_direct_debit_mandate_id("MANDATE-123");
             builder.set_specified_trade_payment_terms_due_date(due_date);
@@ -147,7 +150,9 @@ fn direct_debit_mandate_and_due_date_can_be_set_in_either_order() {
             builder.set_specified_trade_payment_terms_due_date(due_date);
             builder.set_specified_trade_payment_terms_direct_debit_mandate_id("MANDATE-123");
         }
-        let xml = builder.to_xml_string(SpecificationLevel::Minimum).unwrap();
+        let xml = builder
+            .to_xml_string(SpecificationLevel::BasicWithoutLines)
+            .unwrap();
         assert!(
             xml.contains("<ram:DirectDebitMandateID>MANDATE-123</ram:DirectDebitMandateID>"),
             "{xml}"
@@ -167,32 +172,27 @@ fn direct_debit_mandate_does_not_replace_required_due_date() {
         error.contains("Specified trade payment terms: Due date time not set"),
         "{error}"
     );
-    let xml = builder.to_xml_string(SpecificationLevel::Minimum).unwrap();
-    assert!(
-        xml.contains("<ram:DirectDebitMandateID>MANDATE-123</ram:DirectDebitMandateID>"),
-        "{xml}"
-    );
 }
 
 #[test]
 fn payment_card_requires_nonempty_id() {
     for code in ["48", "54", "55"] {
-        let mut builder = minimum_builder("", "");
+        let mut builder = full_builder();
         builder.set_specified_trade_settlement_payment_means_type_code(code);
-        let error = builder.build(SpecificationLevel::Minimum).unwrap_err();
+        let error = builder.build(SpecificationLevel::En16931).unwrap_err();
         assert!(error.contains("financial card: ID not set"), "{error}");
 
         builder.set_financial_card_id("  ");
         let error = builder
-            .to_xml_string(SpecificationLevel::Minimum)
+            .to_xml_string(SpecificationLevel::En16931)
             .unwrap_err();
         assert!(error.contains("financial card: ID not set"), "{error}");
     }
 
-    let mut builder = minimum_builder("", "");
+    let mut builder = full_builder();
     builder.set_financial_cardholder_name("Invoice Buyer");
     let error = builder
-        .to_xml_string(SpecificationLevel::Minimum)
+        .to_xml_string(SpecificationLevel::En16931)
         .unwrap_err();
     assert!(error.contains("financial card: ID not set"), "{error}");
 }
@@ -200,7 +200,8 @@ fn payment_card_requires_nonempty_id() {
 /// Full invoice as required from BASIC WL upwards, with empty optional values mixed in.
 fn full_builder<'a>() -> InvoiceBuilder<'a> {
     let mut b = minimum_builder("", "");
-    b.set_sellers_postal_trade_address_line_one("Best street")
+    b.set_buyers_postal_trade_address_country_code(CountryCode::Germany)
+        .set_sellers_postal_trade_address_line_one("Best street")
         .set_sellers_postal_trade_address_line_two("")
         .set_sellers_postal_trade_address_line_three("  ")
         .set_sellers_postal_trade_address_postcode_code("66666")
@@ -218,6 +219,15 @@ fn full_builder<'a>() -> InvoiceBuilder<'a> {
         .set_monetary_summation_charge_total_amount(0.0)
         .set_monetary_summation_allowance_total_amount(0.0)
         .add_supply_chain_trade_line_item(line_item());
+    b
+}
+
+/// BASIC WL has no invoice lines.
+fn without_lines_builder<'a>() -> InvoiceBuilder<'a> {
+    let mut b = full_builder();
+    b.set_build_config(BuildConfig {
+        silently_drop_fields_below_profile: true,
+    });
     b
 }
 
@@ -259,10 +269,10 @@ fn line_item() -> IncludedSupplyChainTradeLineItem<'static> {
             buyer_accounting_reference: None,
             applicable_trade_tax: ApplicableTradeTax {
                 tax_point: None,
-                calculated_amount: Some(19.0),
+                calculated_amount: None,
                 type_code: "VAT",
                 category_code: VATCategoryCode::StandardRate,
-                basis_amount: Some(100.0),
+                basis_amount: None,
                 rate_applicable_percent: Some(19.0),
                 exemption_reason: None,
                 exemption_reason_code: None,

@@ -509,13 +509,9 @@ fn fields() -> Vec<Field> {
             "<ram:IncludedSupplyChainTradeLineItem>",
             |_| {},
         ),
-        // Written without `ram:Content`, which is invalid XML; step 6 fixes it.
-        Field {
-            full: false,
-            ..line_field("BT-127", Basic, ">Line note<", |f| {
-                f.line.associated_document_line_document.included_note = Some("Line note");
-            })
-        },
+        line_field("BT-127", Basic, ">Line note<", |f| {
+            f.line.associated_document_line_document.included_note = Some("Line note");
+        }),
         line_field("BT-157", Basic, ">4012345678901<", |f| {
             f.line.specified_trade_product.global_id =
                 Some(GlobalID::new(IdentifierSchemeCode::GTIN, "4012345678901"));
@@ -773,7 +769,6 @@ fn full_en16931_invoice_matches_snapshot() {
 }
 
 #[test]
-#[ignore = "fails until step 6"]
 fn each_field_is_written_from_its_profile_and_rejected_below() {
     let mut failures = Vec::new();
     for field in fields() {
@@ -805,7 +800,6 @@ fn each_field_is_written_from_its_profile_and_rejected_below() {
 }
 
 #[test]
-#[ignore = "fails until step 6"]
 fn drop_mode_writes_exactly_the_fields_of_the_profile() {
     let mut failures = Vec::new();
     for level in LEVELS {
@@ -838,7 +832,6 @@ fn drop_mode_writes_exactly_the_fields_of_the_profile() {
 }
 
 #[test]
-#[ignore = "fails until step 6"]
 fn line_vat_amounts_are_not_allowed_in_any_profile() {
     for drop in [false, true] {
         let mut fixture = Fixture::new(En);
@@ -863,7 +856,6 @@ fn line_vat_amounts_are_not_allowed_in_any_profile() {
 }
 
 #[test]
-#[ignore = "fails until step 5"]
 fn missing_required_data_is_an_error() {
     let mut failures = Vec::new();
     // (what to omit, first profile that requires it)

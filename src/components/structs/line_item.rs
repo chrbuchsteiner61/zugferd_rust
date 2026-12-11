@@ -60,7 +60,11 @@ pub struct AssociatedDocumentLineDocument<'invoice> {
     /// Unstructured additional information that are relevant to this line item
     ///
     /// BT-127-00
-    #[serde(rename = "ram:IncludedNote", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "ram:IncludedNote",
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "line_note"
+    )]
     pub included_note: Option<&'invoice str>,
 }
 
@@ -365,4 +369,13 @@ fn accounting_account<S: Serializer>(id: &Option<&str>, serializer: S) -> Result
         id: &'a str,
     }
     id.map(|id| Account { id }).serialize(serializer)
+}
+
+fn line_note<S: Serializer>(note: &Option<&str>, serializer: S) -> Result<S::Ok, S::Error> {
+    #[derive(Serialize)]
+    struct Note<'a> {
+        #[serde(rename = "ram:Content")]
+        content: &'a str,
+    }
+    note.map(|content| Note { content }).serialize(serializer)
 }

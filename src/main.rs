@@ -24,6 +24,7 @@ fn main() {
         .set_sellers_name("Seller Corp.")
         .set_sellers_specified_legal_organization("LegalOrg-001")
         .set_sellers_postal_trade_address_country_code(CountryCode::Germany)
+        .set_buyers_postal_trade_address_country_code(CountryCode::UnitedStates)
         .set_sellers_specified_tax_registration("DE123456789")
         .set_buyers_name("Buyer Inc.")
         .set_buyers_specified_legal_organization("LegalOrg-002")
@@ -154,10 +155,10 @@ fn main() {
             buyer_accounting_reference: None,
             applicable_trade_tax: ApplicableTradeTax {
                 tax_point: None,
-                calculated_amount: Some(19.0),
+                calculated_amount: None,
                 type_code: "VAT",
                 category_code: zugferd::VATCategoryCode::StandardRate,
-                basis_amount: Some(100.0),
+                basis_amount: None,
                 rate_applicable_percent: Some(19.0),
                 exemption_reason: None,
                 exemption_reason_code: None,
@@ -186,7 +187,7 @@ fn main() {
                 scheme_id: IdentifierSchemeCode::GTIN,
             }),
             name: "Product 2",
-            description: Some("This is an interesting second product."),
+            description: None,
         },
         specified_line_trade_agreement: SpecifiedLineTradeAgreement {
             buyer_order_line_id: None,
@@ -205,12 +206,12 @@ fn main() {
             buyer_accounting_reference: None,
             applicable_trade_tax: ApplicableTradeTax {
                 tax_point: None,
-                calculated_amount: Some(0.0),
+                calculated_amount: None,
                 type_code: "VAT",
                 category_code: zugferd::VATCategoryCode::ExemptFromTax,
-                basis_amount: Some(44.0),
+                basis_amount: None,
                 rate_applicable_percent: Some(0.0),
-                exemption_reason: Some("Tax-exempt service"),
+                exemption_reason: None,
                 exemption_reason_code: None,
             },
             specified_trade_settlement_line_monetary_summation:

@@ -2,6 +2,7 @@ use super::agreement::{ObjectReference, PostalTradeAddress};
 use super::context_document::Document;
 use super::context_document::DocumentContext;
 use super::line_item::SupplyChainTradeTransaction;
+use super::profile;
 use super::settlement::{TaxPoint, TradeAllowanceChargeReasonCode};
 use super::xml_cleanup::remove_empty_elements;
 use crate::components::enums::country_code::CountryCode;
@@ -9,14 +10,14 @@ use crate::components::enums::specification_level::SpecificationLevel;
 use serde::{Serialize, Serializer};
 
 //Specifications
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Invoice<'invoice> {
     //Namespaces
-    xmlns_xsi: &'static str,
-    xmlns_qdt: &'static str,
-    xmlns_udt: &'static str,
-    xmlns_rsm: &'static str,
-    xmlns_ram: &'static str,
+    pub(super) xmlns_xsi: &'static str,
+    pub(super) xmlns_qdt: &'static str,
+    pub(super) xmlns_udt: &'static str,
+    pub(super) xmlns_rsm: &'static str,
+    pub(super) xmlns_ram: &'static str,
 
     //Document
     pub context: DocumentContext<'invoice>,
@@ -59,13 +60,9 @@ impl<'invoice> Invoice<'invoice> {
     /// public, so this also runs on serialization.
     pub(crate) fn validate(&self) -> Result<(), String> {
         let level = self.context.guideline.id;
-        // Replaced by field-by-field profile rules in step 5 of `rework.md`.
-        if !matches!(
-            level,
-            SpecificationLevel::En16931 | SpecificationLevel::XRechnung
-        ) && self.uses_en16931_fields()
-        {
-            return Err("EN 16931 fields require the EN 16931 or XRechnung profile".into());
+        let found = profile::restrict(&mut self.clone());
+        if !found.is_empty() {
+            return Err(profile::error_message(level, &found));
         }
 
         let transaction = &self.supply_chain_trade_transaction;
@@ -74,6 +71,25 @@ impl<'invoice> Invoice<'invoice> {
         let settlement = &transaction.applicable_header_trade_settlement;
         let seller = &agreement.seller_trade_party;
         let buyer = &agreement.buyer_trade_party;
+
+        if level >= SpecificationLevel::BasicWithoutLines {
+            if buyer
+                .postal_trade_address
+                .as_ref()
+                .is_none_or(|address| address.country_id == CountryCode::NotSet)
+            {
+                return Err("Buyer country (BT-55) not set".into());
+            }
+            // BR-61: a credit transfer needs the account to pay to.
+            for means in &settlement.specified_trade_settlement_payment_means {
+                let has_account = means
+                    .payee_party_creditor_financial_account
+                    .is_some_and(|a| a.iban_id.is_some() || a.proprietary_id.is_some());
+                if matches!(means.type_code.as_str(), "30" | "58") && !has_account {
+                    return Err("Payee account identifier (BT-84) not set".into());
+                }
+            }
+        }
 
         match (
             &settlement.tax_currency_code,
@@ -98,7 +114,10 @@ impl<'invoice> Invoice<'invoice> {
         for (name, value) in [
             ("seller description", seller.description),
             ("seller region", seller.postal_trade_address.region),
-            ("buyer region", buyer.postal_trade_address.region),
+            (
+                "buyer region",
+                buyer.postal_trade_address.as_ref().and_then(|a| a.region),
+            ),
             ("seller order reference", agreement.seller_order_reference),
             ("tender reference", agreement.tender_reference),
             (
@@ -228,9 +247,6 @@ impl<'invoice> Invoice<'invoice> {
                     classification.list_version_id,
                 )?;
             }
-            if line_settlement.applicable_trade_tax.tax_point.is_some() {
-                return Err("The VAT point date belongs in the VAT breakdown".into());
-            }
             if let Some(period) = line_settlement.billing_period {
                 if matches!((period.start, period.end), (Some(start), Some(end)) if start > end) {
                     return Err("Invoice line period start must not be after its end".into());
@@ -250,52 +266,6 @@ impl<'invoice> Invoice<'invoice> {
             }
         }
         Ok(())
-    }
-
-    fn uses_en16931_fields(&self) -> bool {
-        let transaction = &self.supply_chain_trade_transaction;
-        let agreement = &transaction.applicable_header_trade_agreement;
-        let delivery = &transaction.applicable_header_trade_delivery;
-        let settlement = &transaction.applicable_header_trade_settlement;
-        let seller = &agreement.seller_trade_party;
-        let buyer = &agreement.buyer_trade_party;
-        seller.description.is_some()
-            || seller.contact.is_some()
-            || buyer.contact.is_some()
-            || seller.postal_trade_address.region.is_some()
-            || buyer.postal_trade_address.region.is_some()
-            || agreement.tax_representative.is_some()
-            || agreement.seller_order_reference.is_some()
-            || agreement.tender_reference.is_some()
-            || agreement.object_reference.is_some()
-            || !agreement.supporting_documents.is_empty()
-            || agreement.project.is_some()
-            || delivery.ship_to.is_some()
-            || delivery.receiving_advice_reference.is_some()
-            || settlement.tax_currency_code.is_some()
-            || settlement
-                .applicable_trade_tax
-                .iter()
-                .any(|tax| tax.tax_point.is_some())
-            || transaction
-                .included_supply_chain_trade_line_items
-                .iter()
-                .any(|line| {
-                    let product = &line.specified_trade_product;
-                    let settlement = &line.specified_line_trade_settlement;
-                    product.seller_assigned_id.is_some()
-                        || product.buyer_assigned_id.is_some()
-                        || product.origin_country.is_some()
-                        || !product.classifications.is_empty()
-                        || !product.characteristics.is_empty()
-                        || line
-                            .specified_line_trade_agreement
-                            .buyer_order_line_id
-                            .is_some()
-                        || settlement.billing_period.is_some()
-                        || settlement.object_reference.is_some()
-                        || settlement.buyer_accounting_reference.is_some()
-                })
     }
 }
 
