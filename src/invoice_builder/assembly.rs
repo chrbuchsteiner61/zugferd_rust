@@ -14,9 +14,10 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
     pub fn build_with_details(
         &mut self,
         details: AdditionalInvoiceDetails<'invoice_builder>,
-    ) -> Result<InvoiceWithDetails<'invoice_builder>, String> {
+    ) -> Result<Invoice<'invoice_builder>, String> {
         let details = self.collect_additional_details(details)?;
-        InvoiceWithDetails::new(self.build_base(SpecificationLevel::En16931)?, details)
+        self.build_base(SpecificationLevel::En16931)?
+            .with_additional_details(details)
     }
 
     fn collect_additional_details(

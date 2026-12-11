@@ -55,13 +55,12 @@ impl<'invoice> Invoice<'invoice> {
     }
 
     pub(crate) fn with_additional_details(
-        self,
+        mut self,
         details: AdditionalInvoiceDetails<'invoice>,
     ) -> Result<Self, String> {
-        let extended = InvoiceWithDetails::new(self, details)?;
-        let mut invoice = extended.invoice;
-        invoice.additional_details = Some(extended.details);
-        Ok(invoice)
+        self.additional_details = Some(details);
+        self.validate_details()?;
+        Ok(self)
     }
 
     pub fn to_xml_string(&self) -> Result<String, String> {
@@ -73,103 +72,19 @@ impl<'invoice> Invoice<'invoice> {
             Err(e) => Err(e.to_string()),
         }
     }
-}
 
-#[derive(Serialize)]
-#[serde(rename = "rsm:CrossIndustryInvoice")]
-struct PlainInvoiceView<'s, 'a> {
-    #[serde(rename = "@xmlns:xsi")]
-    xsi: &'static str,
-    #[serde(rename = "@xmlns:qdt")]
-    qdt: &'static str,
-    #[serde(rename = "@xmlns:udt")]
-    udt: &'static str,
-    #[serde(rename = "@xmlns:rsm")]
-    rsm: &'static str,
-    #[serde(rename = "@xmlns:ram")]
-    ram: &'static str,
-    #[serde(rename = "rsm:ExchangedDocumentContext")]
-    context: &'s DocumentContext<'a>,
-    #[serde(rename = "rsm:ExchangedDocument")]
-    document: &'s Document<'a>,
-    #[serde(rename = "rsm:SupplyChainTradeTransaction")]
-    transaction: &'s SupplyChainTradeTransaction<'a>,
-}
-
-impl Serialize for Invoice<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        if let Some(details) = &self.additional_details {
-            InvoiceWithDetails::validate(self, details).map_err(serde::ser::Error::custom)?;
-            InvoiceView::new(self, details).serialize(serializer)
-        } else {
-            PlainInvoiceView {
-                xsi: self.xmlns_xsi,
-                qdt: self.xmlns_qdt,
-                udt: self.xmlns_udt,
-                rsm: self.xmlns_rsm,
-                ram: self.xmlns_ram,
-                context: &self.context,
-                document: &self.document,
-                transaction: &self.supply_chain_trade_transaction,
-            }
-            .serialize(serializer)
-        }
-    }
-}
-
-/// Additional data for an EN 16931 invoice.
-///
-/// `line_details`, when nonempty, must contain one entry per invoice line, in
-/// the same order. Existing invoice types and struct literals remain unchanged.
-#[derive(Clone, Debug, Default)]
-pub struct AdditionalInvoiceDetails<'a> {
-    pub seller_description: Option<&'a str>,
-    pub seller_contact: Option<TradeContact<'a>>,
-    pub buyer_contact: Option<TradeContact<'a>>,
-    pub seller_region: Option<&'a str>,
-    pub buyer_region: Option<&'a str>,
-    pub tax_representative: Option<TaxRepresentative<'a>>,
-    pub ship_to: Option<ShipTo<'a>>,
-    pub seller_order_reference: Option<&'a str>,
-    pub tender_reference: Option<&'a str>,
-    pub object_reference: Option<ObjectReference<'a>>,
-    pub supporting_documents: Vec<SupportingDocument<'a>>,
-    pub project: Option<ProjectReference<'a>>,
-    pub receiving_advice_reference: Option<&'a str>,
-    pub accounting_currency_tax: Option<TaxTotalAmount>,
-    pub tax_point: Option<TaxPoint<'a>>,
-    pub document_charges: Vec<TradeAllowanceCharge<'a>>,
-    pub line_details: Vec<InvoiceLineDetails<'a>>,
-}
-
-/// An invoice with the additional EN 16931 fields, preserving the existing invoice model.
-#[derive(Debug)]
-pub struct InvoiceWithDetails<'a> {
-    invoice: Invoice<'a>,
-    details: AdditionalInvoiceDetails<'a>,
-}
-
-impl<'a> InvoiceWithDetails<'a> {
-    pub(crate) fn new(
-        invoice: Invoice<'a>,
-        details: AdditionalInvoiceDetails<'a>,
-    ) -> Result<Self, String> {
-        Self::validate(&invoice, &details)?;
-        Ok(Self { invoice, details })
-    }
-
-    fn validate(
-        invoice: &Invoice<'_>,
-        details: &AdditionalInvoiceDetails<'_>,
-    ) -> Result<(), String> {
+    fn validate_details(&self) -> Result<(), String> {
+        let Some(details) = &self.additional_details else {
+            return Ok(());
+        };
         if !matches!(
-            invoice.context.guideline.id,
+            self.context.guideline.id,
             crate::components::enums::specification_level::SpecificationLevel::En16931
                 | crate::components::enums::specification_level::SpecificationLevel::XRechnung
         ) {
             return Err("EN 16931 fields require the EN 16931 or XRechnung profile".into());
         }
-        let transaction = &invoice.supply_chain_trade_transaction;
+        let transaction = &self.supply_chain_trade_transaction;
         if !details.line_details.is_empty()
             && details.line_details.len()
                 != transaction.included_supply_chain_trade_line_items.len()
@@ -310,23 +225,73 @@ impl<'a> InvoiceWithDetails<'a> {
         }
         Ok(())
     }
+}
 
-    pub fn to_xml_string(&self) -> Result<String, String> {
-        quick_xml::se::to_string(self)
-            .map(|xml| {
-                format!(
-                    "<?xml version='1.0' encoding='UTF-8'?>{}",
-                    remove_empty_elements(xml)
-                )
-            })
-            .map_err(|error| error.to_string())
+#[derive(Serialize)]
+#[serde(rename = "rsm:CrossIndustryInvoice")]
+struct PlainInvoiceView<'s, 'a> {
+    #[serde(rename = "@xmlns:xsi")]
+    xsi: &'static str,
+    #[serde(rename = "@xmlns:qdt")]
+    qdt: &'static str,
+    #[serde(rename = "@xmlns:udt")]
+    udt: &'static str,
+    #[serde(rename = "@xmlns:rsm")]
+    rsm: &'static str,
+    #[serde(rename = "@xmlns:ram")]
+    ram: &'static str,
+    #[serde(rename = "rsm:ExchangedDocumentContext")]
+    context: &'s DocumentContext<'a>,
+    #[serde(rename = "rsm:ExchangedDocument")]
+    document: &'s Document<'a>,
+    #[serde(rename = "rsm:SupplyChainTradeTransaction")]
+    transaction: &'s SupplyChainTradeTransaction<'a>,
+}
+
+impl Serialize for Invoice<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if let Some(details) = &self.additional_details {
+            self.validate_details().map_err(serde::ser::Error::custom)?;
+            InvoiceView::new(self, details).serialize(serializer)
+        } else {
+            PlainInvoiceView {
+                xsi: self.xmlns_xsi,
+                qdt: self.xmlns_qdt,
+                udt: self.xmlns_udt,
+                rsm: self.xmlns_rsm,
+                ram: self.xmlns_ram,
+                context: &self.context,
+                document: &self.document,
+                transaction: &self.supply_chain_trade_transaction,
+            }
+            .serialize(serializer)
+        }
     }
 }
 
-impl Serialize for InvoiceWithDetails<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        InvoiceView::new(&self.invoice, &self.details).serialize(serializer)
-    }
+/// Additional data for an EN 16931 invoice.
+///
+/// `line_details`, when nonempty, must contain one entry per invoice line, in
+/// the same order. Existing invoice types and struct literals remain unchanged.
+#[derive(Clone, Debug, Default)]
+pub struct AdditionalInvoiceDetails<'a> {
+    pub seller_description: Option<&'a str>,
+    pub seller_contact: Option<TradeContact<'a>>,
+    pub buyer_contact: Option<TradeContact<'a>>,
+    pub seller_region: Option<&'a str>,
+    pub buyer_region: Option<&'a str>,
+    pub tax_representative: Option<TaxRepresentative<'a>>,
+    pub ship_to: Option<ShipTo<'a>>,
+    pub seller_order_reference: Option<&'a str>,
+    pub tender_reference: Option<&'a str>,
+    pub object_reference: Option<ObjectReference<'a>>,
+    pub supporting_documents: Vec<SupportingDocument<'a>>,
+    pub project: Option<ProjectReference<'a>>,
+    pub receiving_advice_reference: Option<&'a str>,
+    pub accounting_currency_tax: Option<TaxTotalAmount>,
+    pub tax_point: Option<TaxPoint<'a>>,
+    pub document_charges: Vec<TradeAllowanceCharge<'a>>,
+    pub line_details: Vec<InvoiceLineDetails<'a>>,
 }
 
 fn require_text(name: &str, value: &str) -> Result<(), String> {
