@@ -308,6 +308,30 @@ fn prepaid_amount_is_serialized_for_supported_profiles() {
 }
 
 #[test]
+fn prepaid_amount_is_serialized_with_additional_details() {
+    let level = SpecificationLevel::En16931;
+    let prepaid_builder = || {
+        let mut builder = builder_for(level);
+        builder
+            .set_monetary_summation_total_prepaid_amount(50.0)
+            .set_monetary_summation_due_payable_amount(69.0);
+        builder
+    };
+    let mut with_builder_field = prepaid_builder();
+    with_builder_field.set_seller_region("Bavaria");
+    for invoice in [
+        with_builder_field.build(level),
+        prepaid_builder().build_with_details(Default::default()),
+    ] {
+        let xml = invoice
+            .and_then(|invoice| invoice.to_xml_string())
+            .expect("invoice should build");
+        assert!(xml.contains("<ram:TotalPrepaidAmount>50.00</ram:TotalPrepaidAmount>"));
+        validate(&xml, "EN16931");
+    }
+}
+
+#[test]
 fn due_payable_amount_must_match_prepaid_amount() {
     let mut builder = builder_for(SpecificationLevel::BasicWithoutLines);
     builder.set_monetary_summation_due_payable_amount(69.0);

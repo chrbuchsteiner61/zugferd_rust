@@ -404,6 +404,12 @@ struct HeaderTotalsView<'s> {
     tax_totals: Vec<&'s TaxTotalAmount>,
     #[serde(rename = "ram:GrandTotalAmount", serialize_with = "format_f64_option")]
     grand_total: Option<f64>,
+    #[serde(
+        rename = "ram:TotalPrepaidAmount",
+        serialize_with = "format_f64_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    prepaid: Option<f64>,
     #[serde(rename = "ram:DuePayableAmount", serialize_with = "format_f64_option")]
     due: Option<f64>,
 }
@@ -468,6 +474,7 @@ impl<'s, 'a> SettlementView<'s, 'a> {
                 tax_basis: totals.tax_basis_total_amount,
                 tax_totals,
                 grand_total: totals.grand_total_amount,
+                prepaid: totals.total_prepaid_amount,
                 due: totals.due_payable_amount,
             },
         }
