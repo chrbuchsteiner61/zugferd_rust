@@ -1,4 +1,5 @@
-//! Validates generated XML against the official ZUGFeRD / Factur-X XSDs.
+//! Validates generated XML against the official ZUGFeRD / Factur-X XSDs and
+//! Schematron rules.
 //!
 //! The schemas are not shipped with this repository. Download the specification
 //! package from <https://www.ferd-net.de> and unpack its XSDs (the per-profile
@@ -10,6 +11,11 @@
 //! (as CI should) to make missing schemas or a missing `xmllint` a failure.
 //!
 //! Validation shells out to `xmllint` (libxml2), which avoids a new dependency.
+//!
+//! The Schematron rules are checked with the compiled XSLT in each profile's
+//! `_XSLT_*` folder, run by Saxon (`saxon` on the `PATH`, or the command named by
+//! `SAXON`). Without Saxon or the XSLT this check prints a notice and passes;
+//! set `ZUGFERD_REQUIRE_SCHEMATRON=1` to make that a failure.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -110,7 +116,135 @@ fn validate(xml: &str, schema_suffix: &str) -> bool {
         String::from_utf8_lossy(&output.stderr),
         xml
     );
+    // XRechnung is not implemented yet: the EN 16931 rules reject its guideline ID.
+    if !xml.contains(SpecificationLevel::XRechnung.as_str()) {
+        validate_schematron(xml, &schema);
+    }
     true
+}
+
+/// Finds the compiled Schematron stylesheet shipped next to a profile's XSD.
+fn find_stylesheet(schema: &Path) -> Option<PathBuf> {
+    std::fs::read_dir(schema.parent()?)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("_XSLT"))
+        })
+        .flat_map(|dir| std::fs::read_dir(dir).into_iter().flatten().flatten())
+        .map(|entry| entry.path())
+        .find(|path| path.extension().is_some_and(|ext| ext == "xslt"))
+}
+
+fn skip_schematron(reason: String) {
+    assert!(
+        std::env::var_os("ZUGFERD_REQUIRE_SCHEMATRON").is_none(),
+        "{reason}"
+    );
+    eprintln!("SKIPPED: {reason}");
+}
+
+/// The text of every failed assertion and "not used" report in an SVRL result.
+fn schematron_findings(svrl: &str) -> Vec<String> {
+    ["<svrl:failed-assert", "<svrl:successful-report"]
+        .iter()
+        .flat_map(|tag| svrl.split(tag).skip(1))
+        .map(|finding| {
+            let text = finding
+                .split_once("<svrl:text>")
+                .and_then(|(_, rest)| rest.split_once("</svrl:text>"))
+                .map_or(finding, |(text, _)| text);
+            let location = finding
+                .split_once("location=\"")
+                .and_then(|(_, rest)| rest.split_once('"'))
+                .map_or("", |(location, _)| location);
+            // Drop the namespace predicates to keep the location readable.
+            let path: Vec<&str> = location
+                .split("*:")
+                .skip(1)
+                .filter_map(|step| step.split('[').next())
+                .collect();
+            format!(
+                "{} (at {})",
+                text.split_whitespace().collect::<Vec<_>>().join(" "),
+                path.join("/")
+            )
+        })
+        .collect()
+}
+
+/// Crate bugs that are still open; see `rework.md`. Step 6 removes this list.
+const KNOWN_FINDINGS: [&str; 3] = [
+    // Line VAT amounts are written although no profile uses them.
+    "SpecifiedLineTradeSettlement/ApplicableTradeTax/CalculatedAmount)",
+    "SpecifiedLineTradeSettlement/ApplicableTradeTax/BasisAmount)",
+    // Minimum has no buyer address.
+    "BuyerTradeParty/PostalTradeAddress)",
+];
+
+/// Validates against the profile's Schematron rules.
+fn validate_schematron(xml: &str, schema: &Path) {
+    let Some(stylesheet) = find_stylesheet(schema) else {
+        return skip_schematron(format!("no Schematron XSLT next to {}", schema.display()));
+    };
+    let saxon = std::env::var_os("SAXON").unwrap_or_else(|| "saxon".into());
+    let spawned = Command::new(saxon)
+        .arg("-s:-")
+        .arg(format!("-xsl:{}", stylesheet.display()))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn();
+    let mut child = match spawned {
+        Ok(child) => child,
+        Err(e) => return skip_schematron(format!("Saxon not available: {e}")),
+    };
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(xml.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    let svrl = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && svrl.contains("<svrl:schematron-output"),
+        "Saxon failed on {}:\n{}",
+        stylesheet.display(),
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let mut findings = schematron_findings(&svrl);
+    findings.retain(|finding| !KNOWN_FINDINGS.iter().any(|known| finding.ends_with(known)));
+    assert!(
+        findings.is_empty(),
+        "Schematron validation with {} failed:\n{}\n--- generated XML ---\n{}",
+        stylesheet.display(),
+        findings.join("\n"),
+        xml
+    );
+}
+
+#[test]
+fn schematron_findings_are_read_from_svrl() {
+    let svrl = r#"<svrl:schematron-output>
+        <svrl:fired-rule context="x"/>
+        <svrl:failed-assert location="/*:Root[1]/*:Child[namespace-uri()='urn:x'][1]" test="false()">
+            <svrl:text>
+                [BR-1]  first
+            </svrl:text>
+        </svrl:failed-assert>
+        <svrl:successful-report location="/*:Root[1]" test="true()">
+            <svrl:text>not used</svrl:text>
+        </svrl:successful-report>
+    </svrl:schematron-output>"#;
+    assert_eq!(
+        schematron_findings(svrl),
+        ["[BR-1] first (at Root/Child)", "not used (at Root)"]
+    );
 }
 
 fn assert_xml_rejected(xml: &str) {
@@ -240,6 +374,7 @@ fn builder_for(level: SpecificationLevel) -> InvoiceBuilder<'static> {
             .set_buyers_postal_trade_address_line_one("Main street")
             .set_buyers_postal_trade_address_postcode_code("77777")
             .set_buyers_postal_trade_address_city_name("Springfield")
+            .set_buyers_postal_trade_address_country_code(CountryCode::Germany)
             .set_occurrence_date(date(2024, 7, 6))
             .set_payer_financial_account_ibanid("DE89370400440532013000")
             .set_payee_ibanid("DE02120300000000202051")
@@ -264,6 +399,27 @@ fn builder_for(level: SpecificationLevel) -> InvoiceBuilder<'static> {
         ));
     }
     b
+}
+
+/// Replaces the header totals and the single VAT breakdown of [`builder_for`].
+fn set_totals(
+    builder: &mut InvoiceBuilder<'static>,
+    line_total: f64,
+    allowances: f64,
+    charges: f64,
+    tax: f64,
+) {
+    let basis = line_total - allowances + charges;
+    builder
+        .set_monetary_summation_line_total_amount(line_total)
+        .set_monetary_summation_allowance_total_amount(allowances)
+        .set_monetary_summation_charge_total_amount(charges)
+        .set_monetary_summation_tax_basis_total_amount(basis)
+        .set_monetary_summation_tax_total_amount(tax)
+        .set_monetary_summation_grand_total_amount(basis + tax)
+        .set_monetary_summation_due_payable_amount(basis + tax)
+        .set_applicable_trade_tax_basis_amount(basis)
+        .set_applicable_trade_tax_calculated_amount(tax);
 }
 
 fn check(level: SpecificationLevel, schema_suffix: &str) {
@@ -395,6 +551,7 @@ fn en16931_allowances_and_charges_validate_against_xsd() {
             reason: Some("Discount"),
         });
     builder.add_supply_chain_trade_line_item(line);
+    set_totals(&mut builder, 200.0, 5.0, 5.0, 38.0);
 
     let first = builder
         .build(level)
@@ -555,6 +712,7 @@ fn extended_en16931_fields_are_emitted_and_schema_valid() {
         }],
     };
     let mut builder = builder_for(SpecificationLevel::En16931);
+    set_totals(&mut builder, 100.0, 0.0, 5.0, 19.95);
     builder
         .set_sellers_postal_trade_address_line_three("Seller third line")
         .set_buyers_postal_trade_address_line_three("Buyer third line");
@@ -814,6 +972,7 @@ fn extended_en16931_line_details_follow_line_order() {
     use zugferd::{AdditionalInvoiceDetails, InvoiceLineDetails};
     let mut builder = builder_for(SpecificationLevel::En16931);
     builder.add_supply_chain_trade_line_item(line_item("2", "1234567890123", "Second", 10.0, 1.0));
+    set_totals(&mut builder, 110.0, 0.0, 0.0, 20.9);
     let details = AdditionalInvoiceDetails {
         line_details: vec![
             InvoiceLineDetails {
@@ -865,6 +1024,7 @@ fn extended_en16931_preserves_existing_and_new_allowances() {
         reason: None,
         category_trade_tax: vat,
     });
+    set_totals(&mut builder, 100.0, 5.0, 5.0, 19.0);
     let details = AdditionalInvoiceDetails {
         document_charges: vec![TradeAllowanceCharge {
             charge: true,
@@ -1071,15 +1231,23 @@ fn basic_wl_with_two_vat_categories_validates_against_xsd() {
 fn vat_exemption_setters_update_only_the_first_breakdown() {
     let level = SpecificationLevel::En16931;
     let mut builder = builder_for(level);
+    let mut exempt = line_item("2", "1234567890123", "Exempt service", 50.0, 1.0);
+    let tax = &mut exempt.specified_line_trade_settlement.applicable_trade_tax;
+    tax.category_code = VATCategoryCode::ExemptFromTax;
+    tax.rate_applicable_percent = Some(0.0);
+    tax.calculated_amount = Some(0.0);
+    builder.add_supply_chain_trade_line_item(exempt);
+    set_totals(&mut builder, 150.0, 0.0, 0.0, 19.0);
     builder
+        .set_applicable_trade_tax_basis_amount(50.0)
         .set_applicable_trade_tax_category_code(VATCategoryCode::ExemptFromTax)
         .set_applicable_trade_tax_calculated_amount(0.0)
         .set_applicable_trade_tax_rate_applicable_percent(0.0)
         .set_applicable_trade_tax_exemption_reason("Exempt")
         .set_applicable_trade_tax_exemption_reason_code("VATEX-EU-132")
         .add_applicable_trade_tax(ApplicableTradeTax {
-            basis_amount: Some(50.0),
-            calculated_amount: Some(9.5),
+            basis_amount: Some(100.0),
+            calculated_amount: Some(19.0),
             rate_applicable_percent: Some(19.0),
             ..Default::default()
         });

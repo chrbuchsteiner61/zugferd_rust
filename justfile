@@ -22,6 +22,6 @@ test-unit:
 test-integration:
     cargo test --test '*'
 
-# Only the XSD validation tests; fails if the schemas or xmllint are missing
+# Only the XSD and Schematron tests; fails if the schemas, xmllint or Saxon are missing
 test-schema:
-    ZUGFERD_REQUIRE_XSD=1 cargo test --test xsd_validation
+    ZUGFERD_REQUIRE_XSD=1 ZUGFERD_REQUIRE_SCHEMATRON=1 cargo test --test xsd_validation
