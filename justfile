@@ -10,6 +10,13 @@ export ZUGFERD_XSD_DIR := xsd_dir
 default:
     @just --list
 
+# Run the example programs, which write examples/generated_*.xml
+example:
+    cargo run --example minimum_demo
+    cargo run --example basic_wl_demo
+    cargo run --example basic_demo
+    cargo run --example en16931_demo
+    
 # Unit, integration and doc tests. Schema tests are skipped with a notice if no XSDs are found.
 test:
     cargo test

@@ -1,10 +1,10 @@
+//! The Basic profile: Basic WL plus invoice lines.
 use zugferd::components::enums::unit_code::UnitCode;
 use zugferd::{
-    ApplicableTradeTax, BilledQuantity, BuildConfig, CountryCode, CurrencyCode, InvoiceBuilder,
-    InvoiceTypeCode, NetPriceProductTradePrice, SpecificationLevel,
-    SpecifiedTradeSettlementLineMonetarySummation,
+    ApplicableTradeTax, BilledQuantity, CountryCode, CurrencyCode, InvoiceBuilder, InvoiceTypeCode,
+    NetPriceProductTradePrice, SpecificationLevel, SpecifiedTradeSettlementLineMonetarySummation,
 };
-// For Basic specification
+// For the invoice lines
 use zugferd::{
     components::enums::identifier_scheme_code::IdentifierSchemeCode,
     AssociatedDocumentLineDocument, GlobalID, IncludedSupplyChainTradeLineItem,
@@ -31,18 +31,6 @@ fn main() -> Result<(), String> {
         .set_buyers_order_specified_document("OD-2024-001")
         .set_invoice_currency_code(CurrencyCode::Euro);
 
-    // You can check if all the fields for your desired specification level are set:
-    match invoice_builder.all_fields_are_set(SpecificationLevel::Minimum) {
-        Ok(_) => {
-            //Carry on
-            println!("All fields are set.");
-        }
-        Err(e) => {
-            //Check what is missing
-            println!("I want this: {}", e);
-        }
-    }
-
     //Do your computations
     let sum_net: f64 = 144.0;
     let tax: f64 = 100.0 * 19.0 / 100.0;
@@ -55,21 +43,7 @@ fn main() -> Result<(), String> {
         .set_monetary_summation_grand_total_amount(sum_gross)
         .set_monetary_summation_due_payable_amount(sum_gross - customer_paid_already);
 
-    //You can check again
-    match invoice_builder.all_fields_are_set(SpecificationLevel::Minimum) {
-        Ok(_) => {
-            //Carry on
-            println!("All fields are set.");
-        }
-        Err(e) => {
-            //Check what is missing
-            println!("I want this: {}", e);
-            return Err(e);
-        }
-    }
-
-    //Setting further data
-    //Basic WL
+    //Setting further data, allowed from Basic WL on
     invoice_builder.set_monetary_summation_total_prepaid_amount(customer_paid_already);
     invoice_builder.set_invoice_notes(vec!["Note 1", "Very important note 2"]);
 
@@ -118,7 +92,7 @@ fn main() -> Result<(), String> {
         .set_monetary_summation_charge_total_amount(0.0)
         .set_monetary_summation_allowance_total_amount(0.0);
 
-    //Going even further with Basic specification
+    //Invoice lines are allowed from Basic on
     invoice_builder.add_supply_chain_trade_line_item(IncludedSupplyChainTradeLineItem {
         associated_document_line_document: AssociatedDocumentLineDocument {
             line_id: "1",
@@ -223,32 +197,13 @@ fn main() -> Result<(), String> {
         },
     });
 
-    // Convert the instance to XML, once per profile. Minimum and Basic WL do not
-    // allow all of the data set above, so it is left out for them. Without
-    // `silently_drop_fields_below_profile` they would return an error instead.
-    for (level, drop_fields, file) in [
-        (
-            SpecificationLevel::Minimum,
-            true,
-            "examples/generated_minimum.xml",
-        ),
-        (
-            SpecificationLevel::BasicWithoutLines,
-            true,
-            "examples/generated_basic_wl.xml",
-        ),
-        (
-            SpecificationLevel::Basic,
-            false,
-            "examples/generated_basic.xml",
-        ),
-    ] {
-        invoice_builder.set_build_config(BuildConfig {
-            silently_drop_fields_below_profile: drop_fields,
-        });
-        let xml = invoice_builder.clone().to_xml_string(level)?;
-        zugferd::components::functions::write_xml_to_file(xml, file, true)?;
-    }
+    invoice_builder.all_fields_are_set(SpecificationLevel::Basic)?;
+
+    //Convert the instance to an actual XML string
+    let xml = invoice_builder.to_xml_string(SpecificationLevel::Basic)?;
+    let file = "examples/generated_basic.xml";
+    zugferd::components::functions::write_xml_to_file(xml, file, true)?;
+    println!("Wrote to {}", file);
 
     Ok(())
 }

@@ -211,6 +211,9 @@ fn main() -> Result<(), String> {
     invoice_builder.all_fields_are_set(SpecificationLevel::En16931)?;
 
     let xml = invoice_builder.to_xml_string(SpecificationLevel::En16931)?;
-    zugferd::components::functions::write_xml_to_file(xml, "examples/generated_en16931.xml", true)
-        .map_err(|error| error.to_string())
+    let file = "examples/generated_en16931.xml";
+    zugferd::components::functions::write_xml_to_file(xml, file, true)?;
+    println!("Wrote to {}", file);
+
+    Ok(())
 }

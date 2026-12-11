@@ -266,7 +266,8 @@ of the business rules, so validate the XML against the profile's Schematron.
 - Without a payment means type code the builder assumes a credit transfer, which
   needs the payee account. Use code `59` for direct debit.
 
-See `examples/demo.rs` and `examples/en16931_demo.rs` for complete programs.
+For complete programs, see the example for each profile: `minimum_demo`,
+`basic_wl_demo`, `basic_demo` and `en16931_demo` in `examples/`.
 
 ## Roadmap
 

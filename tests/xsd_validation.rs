@@ -1145,8 +1145,7 @@ fn basic_wl_without_applicable_trade_tax_is_rejected() {
     assert!(err.contains("Applicable trade tax not set"));
 }
 
-/// The example programs write these files; regenerate them with
-/// `cargo run --example demo` and `cargo run --example en16931_demo`.
+/// The example programs write these files; regenerate them with `just example`.
 #[test]
 fn generated_examples_validate() {
     for (file, schema_suffix) in [
