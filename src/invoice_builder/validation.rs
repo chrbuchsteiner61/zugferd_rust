@@ -26,14 +26,14 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         if self.sellers_postal_trade_address.country_id == CountryCode::NotSet {
             error_text += "Seller's postal trade address country code not set\n";
         }
-        if self.sellers_specified_tax_registration.is_none() {
-            error_text += "Seller's specified tax registration not set\n";
+        // BR-CO-26
+        if self.sellers_specified_tax_registration.is_none()
+            && self.sellers_specified_legal_organization.is_none()
+        {
+            error_text += "Seller identifier not set: give a VAT ID (BT-31) or a legal organization (BT-30)\n";
         }
         if self.buyers_name.is_none() {
             error_text += "Buyer's name not set\n";
-        }
-        if self.buyers_order_specified_document.is_none() {
-            error_text += "Buyer's order specified document not set\n";
         }
         if self.monetary_summation.tax_basis_total_amount.is_none() {
             error_text +=
@@ -76,36 +76,8 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
                 error_text += "Applicable trade tax not set\n";
             }
 
-            if self.sellers_postal_trade_address.postcode_code.is_none() {
-                error_text += "Sellers postal trade address: Postcode not set\n";
-            }
-
-            if self.sellers_postal_trade_address.line_one.is_none() {
-                error_text += "Sellers postal trade address: Line one not set\n";
-            }
-
-            if self.sellers_postal_trade_address.city_name.is_none() {
-                error_text += "Sellers postal trade address: City name not set\n";
-            }
-
-            if self.buyers_postal_trade_address.postcode_code.is_none() {
-                error_text += "Buyers postal trade address: Postcode not set\n";
-            }
-
-            if self.buyers_postal_trade_address.line_one.is_none() {
-                error_text += "Buyers postal trade address: Line one not set\n";
-            }
-
-            if self.buyers_postal_trade_address.city_name.is_none() {
-                error_text += "Buyers postal trade address: City name not set\n";
-            }
-
             if self.buyers_postal_trade_address.country_id == CountryCode::NotSet {
                 error_text += "Buyers postal trade address: Country code (BT-55) not set\n";
-            }
-
-            if self.occurrence_date.is_none() {
-                error_text += "Occurrence date not set\n";
             }
 
             for applicable_trade_tax_checker in &self.applicable_trade_tax {
@@ -125,26 +97,9 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
                 }
             }
 
-            if self
-                .specified_trade_payment_terms
-                .as_ref()
-                .is_none_or(|terms| terms.due_date_time.is_none())
-            {
-                error_text += "Specified trade payment terms: Due date time not set\n";
-            }
-
             if self.monetary_summation.line_total_amount.is_none() {
                 error_text +=
                     "Specified trade settlement monetary summation: Line total amount not set\n";
-            }
-
-            if self.monetary_summation.charge_total_amount.is_none() {
-                error_text +=
-                    "Specified trade settlement monetary summation: Charge total amount not set\n";
-            }
-
-            if self.monetary_summation.allowance_total_amount.is_none() {
-                error_text += "Specified trade settlement monetary summation: Allowance total amount not set\n";
             }
 
             if let (Some(grand_total), Some(due_payable)) = (

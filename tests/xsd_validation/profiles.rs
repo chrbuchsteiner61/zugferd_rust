@@ -3,7 +3,7 @@
 //! Tests marked `ignore` describe behaviour that later steps add. Run them with
 //! `cargo test --test xsd_validation profiles -- --ignored`.
 
-use super::{date, find_schema, run_schematron, validate, xsd_root};
+use super::{date, run_schematron, validate, validate_xsd};
 use zugferd::components::enums::allowance_charge_reason_code::AllowanceChargeReasonCode;
 use zugferd::components::enums::charge_codes_untdid7161::ChargeCode;
 use zugferd::components::enums::identifier_scheme_code::IdentifierSchemeCode;
@@ -24,15 +24,10 @@ fn schema_suffix(level: SpecificationLevel) -> &'static str {
 
 /// XSD plus Schematron without any ignored findings. Returns the findings.
 fn strict_findings(xml: &str, level: SpecificationLevel) -> Vec<String> {
-    let Some(schema) = find_schema(&xsd_root(), schema_suffix(level)) else {
-        return Vec::new();
-    };
-    let findings = run_schematron(xml, &schema);
-    if findings.is_empty() {
-        // XSD (the Schematron part inside has nothing left to report).
-        validate(xml, schema_suffix(level));
+    match validate_xsd(xml, schema_suffix(level)) {
+        Some(schema) => run_schematron(xml, &schema),
+        None => Vec::new(),
     }
-    findings
 }
 
 /// The mandatory data of a profile, minus `omit`. Everything else is a [`Field`].
@@ -905,6 +900,30 @@ fn missing_required_data_is_an_error() {
                 failures.push(format!("payee account at {level:?}: accepted without one"));
             }
         }
+        // Document allowances and charges need their total (BR-CO-11, -12).
+        if level >= Wl {
+            for (indicator, omit, term) in [
+                (false, "allowance total", "(BT-107) not set"),
+                (true, "charge total", "(BT-108) not set"),
+            ] {
+                let mut builder = base(level, &[omit]);
+                builder.add_specified_trade_allowance_charge(SpecifiedTradeAllowanceCharge {
+                    charge_indicator: ChargeIndicator { indicator },
+                    calculation_percent: None,
+                    basis_amount: None,
+                    actual_amount: 5.0,
+                    reason_code: None,
+                    reason: Some("Reason"),
+                    category_trade_tax: header_vat(),
+                });
+                if level >= Basic {
+                    builder.add_supply_chain_trade_line_item(base_line());
+                }
+                if !build(builder, level).is_err_and(|error| error.contains(term)) {
+                    failures.push(format!("{omit} at {level:?}: not required"));
+                }
+            }
+        }
         if level >= Basic && build(base(level, &[]), level).is_ok() {
             failures.push(format!("lines at {level:?}: accepted without any"));
         }
@@ -913,7 +932,6 @@ fn missing_required_data_is_an_error() {
 }
 
 #[test]
-#[ignore = "fails until step 7"]
 fn optional_data_may_be_omitted() {
     let mut failures = Vec::new();
     let optional = [
@@ -944,6 +962,14 @@ fn optional_data_may_be_omitted() {
             match build(builder, level) {
                 Ok(xml) => {
                     for finding in strict_findings(&xml, level) {
+                        // The XSD requires the delivery element, so without any
+                        // delivery data it is empty; Basic and EN 16931 warn.
+                        if omit == "delivery date"
+                            && finding.starts_with("[PEPPOL-EN16931-R008]")
+                            && finding.ends_with("ApplicableHeaderTradeDelivery)")
+                        {
+                            continue;
+                        }
                         failures.push(format!("without {omit} at {level:?}: {finding}"));
                     }
                 }

@@ -201,17 +201,12 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
                             region: self.seller_region,
                         },
                         uri_universal_communication: None,
-                        specified_tax_registration: vec![SpecifiedTaxRegistration {
-                            id: SpecifiedTaxRegistrationID::new(
-                                self.sellers_specified_tax_registration
-                                    .ok_or_else(|| {
-                                        InvoiceBuilderError::MissingField(
-                                            "sellers_specified_tax_registration".to_string(),
-                                        )
-                                    })
-                                    .map_err(|error| error.to_string())?,
-                            ),
-                        }],
+                        specified_tax_registration: non_empty(self.sellers_specified_tax_registration)
+                            .map(|id| SpecifiedTaxRegistration {
+                                id: SpecifiedTaxRegistrationID::new(id),
+                            })
+                            .into_iter()
+                            .collect(),
                     },
                     buyer_trade_party: BuyerTradeParty {
                         name: self

@@ -73,6 +73,17 @@ fn find_schema(dir: &Path, suffix: &str) -> Option<PathBuf> {
 
 /// Returns `false` (after a notice) when validation had to be skipped.
 fn validate(xml: &str, schema_suffix: &str) -> bool {
+    let Some(schema) = validate_xsd(xml, schema_suffix) else {
+        return false;
+    };
+    // XRechnung is not implemented yet: the EN 16931 rules reject its guideline ID.
+    if !xml.contains(SpecificationLevel::XRechnung.as_str()) {
+        validate_schematron(xml, &schema);
+    }
+    true
+}
+
+fn validate_xsd(xml: &str, schema_suffix: &str) -> Option<PathBuf> {
     let root = xsd_root();
     let Some(schema) = find_schema(&root, schema_suffix) else {
         let msg = format!(
@@ -81,7 +92,7 @@ fn validate(xml: &str, schema_suffix: &str) -> bool {
         );
         assert!(!require_xsd(), "{msg}");
         eprintln!("SKIPPED: {msg}");
-        return false;
+        return None;
     };
 
     let spawned = Command::new("xmllint")
@@ -101,7 +112,7 @@ fn validate(xml: &str, schema_suffix: &str) -> bool {
                 "xmllint is required but failed to start: {e}"
             );
             eprintln!("SKIPPED: xmllint not available: {e}");
-            return false;
+            return None;
         }
     };
     child
@@ -119,11 +130,7 @@ fn validate(xml: &str, schema_suffix: &str) -> bool {
         String::from_utf8_lossy(&output.stderr),
         xml
     );
-    // XRechnung is not implemented yet: the EN 16931 rules reject its guideline ID.
-    if !xml.contains(SpecificationLevel::XRechnung.as_str()) {
-        validate_schematron(xml, &schema);
-    }
-    true
+    Some(schema)
 }
 
 /// Finds the compiled Schematron stylesheet shipped next to a profile's XSD.

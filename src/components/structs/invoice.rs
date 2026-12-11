@@ -72,7 +72,37 @@ impl<'invoice> Invoice<'invoice> {
         let seller = &agreement.seller_trade_party;
         let buyer = &agreement.buyer_trade_party;
 
+        // BR-CO-26: the buyer must be able to identify the seller.
+        let identified = !seller.id.is_empty()
+            || !seller.global_id.is_empty()
+            || seller
+                .specified_legal_organization
+                .as_ref()
+                .is_some_and(|organization| organization.id.is_some())
+            || seller
+                .specified_tax_registration
+                .iter()
+                .any(|registration| registration.id.is_vat_id());
+        if !identified {
+            return Err("Seller identifier (BT-29, BT-30 or BT-31) not set".into());
+        }
+
         if level >= SpecificationLevel::BasicWithoutLines {
+            // BR-CO-11 and BR-CO-12: allowances and charges need their total.
+            let totals = &settlement.specified_trade_settlement_header_monetary_summation;
+            for charge in &settlement.specified_trade_allowance_charge {
+                let (total, name) = if charge.charge_indicator.indicator {
+                    (totals.charge_total_amount, "Charge total amount (BT-108)")
+                } else {
+                    (
+                        totals.allowance_total_amount,
+                        "Allowance total amount (BT-107)",
+                    )
+                };
+                if total.is_none() {
+                    return Err(format!("{name} not set"));
+                }
+            }
             if buyer
                 .postal_trade_address
                 .as_ref()

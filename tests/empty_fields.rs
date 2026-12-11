@@ -162,19 +162,6 @@ fn direct_debit_mandate_and_due_date_can_be_set_in_either_order() {
 }
 
 #[test]
-fn direct_debit_mandate_does_not_replace_required_due_date() {
-    let mut builder = minimum_builder("", "");
-    builder.set_specified_trade_payment_terms_direct_debit_mandate_id("MANDATE-123");
-    let error = builder
-        .all_fields_are_set(SpecificationLevel::Basic)
-        .unwrap_err();
-    assert!(
-        error.contains("Specified trade payment terms: Due date time not set"),
-        "{error}"
-    );
-}
-
-#[test]
 fn payment_card_requires_nonempty_id() {
     for code in ["48", "54", "55"] {
         let mut builder = full_builder();

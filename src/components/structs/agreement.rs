@@ -169,6 +169,10 @@ impl<'invoice> SpecifiedTaxRegistrationID<'invoice> {
             value,
         }
     }
+    pub(super) fn is_vat_id(&self) -> bool {
+        self.scheme_id == "VA"
+    }
+
     pub fn new_fc(value: &'invoice str) -> Self {
         Self {
             scheme_id: "FC",
