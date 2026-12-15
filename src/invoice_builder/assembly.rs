@@ -267,6 +267,7 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
                         .specified_trade_settlement_payment_means
                         .clone(),
                     applicable_trade_tax,
+                    billing_specified_period: self.billing_specified_period,
                     specified_trade_allowance_charge: self.specified_trade_allowance_charge.clone(),
                     specified_trade_payment_terms: self.specified_trade_payment_terms.clone(),
                     specified_trade_settlement_header_monetary_summation: monetary_summation,

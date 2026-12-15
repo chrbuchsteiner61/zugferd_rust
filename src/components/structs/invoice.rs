@@ -72,6 +72,17 @@ impl<'invoice> Invoice<'invoice> {
         let seller = &agreement.seller_trade_party;
         let buyer = &agreement.buyer_trade_party;
 
+        if let Some(period) = settlement.billing_specified_period {
+            // BR-CO-19
+            if period.start.is_none() && period.end.is_none() {
+                return Err("Invoicing period needs a start or an end date".into());
+            }
+            // BR-29
+            if matches!((period.start, period.end), (Some(start), Some(end)) if start > end) {
+                return Err("Invoicing period start must not be after its end".into());
+            }
+        }
+
         // BR-CO-26: the buyer must be able to identify the seller.
         let identified = !seller.id.is_empty()
             || !seller.global_id.is_empty()

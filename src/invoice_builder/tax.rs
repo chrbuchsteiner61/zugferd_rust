@@ -1,7 +1,7 @@
 use super::InvoiceBuilder;
 use crate::components::enums::vat_category_code::VATCategoryCode;
 use crate::components::structs::{
-    ApplicableTradeTax, DateTimeString, DueDateDateTime, SpecifiedTradePaymentTerms,
+    ApplicableTradeTax, BillingSpecifiedPeriod, DateTimeString, DueDateDateTime, SpecifiedTradePaymentTerms,
 };
 use chrono::NaiveDate;
 
@@ -71,6 +71,19 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
     pub fn set_applicable_trade_tax_rate_applicable_percent(&mut self, amount: f64) -> &mut Self {
         self.first_applicable_trade_tax_mut()
             .rate_applicable_percent = Some(amount);
+        self
+    }
+
+    /// Sets the invoicing period (BG-14): BT-73 start and BT-74 end.
+    ///
+    /// At least one of the two dates is required (BR-CO-19); if both are
+    /// given the start must not be after the end (BR-29).
+    pub fn set_invoice_period(
+        &mut self,
+        start: Option<NaiveDate>,
+        end: Option<NaiveDate>,
+    ) -> &mut Self {
+        self.billing_specified_period = Some(BillingSpecifiedPeriod { start, end });
         self
     }
 

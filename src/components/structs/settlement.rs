@@ -1,5 +1,5 @@
 use super::context_document::DateTimeString;
-use super::line_item::ChargeIndicator;
+use super::line_item::{BillingSpecifiedPeriod, ChargeIndicator};
 use super::payment::{SpecifiedTradePaymentTerms, SpecifiedTradeSettlementPaymentMeans};
 use super::serde_helpers::f64_format;
 use super::serde_helpers::format_f64_option;
@@ -31,6 +31,13 @@ pub struct ApplicableHeaderTradeSettlement<'invoice> {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub applicable_trade_tax: Vec<ApplicableTradeTax<'invoice>>,
+
+    /// BG-14: invoicing period (BT-73 start, BT-74 end).
+    #[serde(
+        rename = "ram:BillingSpecifiedPeriod",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub billing_specified_period: Option<BillingSpecifiedPeriod>,
 
     #[serde(rename = "ram:SpecifiedTradeAllowanceCharge")]
     pub specified_trade_allowance_charge: Vec<SpecifiedTradeAllowanceCharge<'invoice>>,

@@ -381,10 +381,10 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
     }
 
     /// Define Trade Contact telephone universal communication type for the seller
-    /// BT-73-00
+    /// BT-42-00
     ///
     /// Define Trade Contact complete number for the seller
-    /// BT-73
+    /// BT-42
     pub fn set_sellers_definedtrade_contact_complete_number<T: Into<&'invoice_builder str>>(
         &mut self,
         complete_number: T,

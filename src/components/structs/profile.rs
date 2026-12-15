@@ -447,12 +447,16 @@ fn restrict_settlement(gate: &mut Gate, settlement: &mut ApplicableHeaderTradeSe
         invoice_currency_code: _,
         specified_trade_settlement_payment_means: payment_means,
         applicable_trade_tax: taxes,
+        billing_specified_period: invoice_period,
         specified_trade_allowance_charge: charges,
         specified_trade_payment_terms: payment_terms,
         specified_trade_settlement_header_monetary_summation: totals,
     } = settlement;
 
     gate.option(tax_currency_code, Wl, "BT-6", "VAT accounting currency");
+
+    if let Some(BillingSpecifiedPeriod { start: _, end: _ }) = invoice_period {}
+    gate.option(invoice_period, Wl, "BG-14", "invoicing period");
 
     for means in payment_means.iter_mut() {
         restrict_payment_means(gate, means);

@@ -399,6 +399,10 @@ fn fields() -> Vec<Field> {
         field("BT-72", Wl, "<ram:ActualDeliverySupplyChainEvent>", |f| {
             f.builder.set_occurrence_date(date(2024, 7, 6));
         }),
+        field("BG-14", Wl, ">20240601<", |f| {
+            f.builder
+                .set_invoice_period(Some(date(2024, 6, 1)), Some(date(2024, 6, 30)));
+        }),
         field("BT-6", Wl, "<ram:TaxCurrencyCode>CHF<", |f| {
             f.builder
                 .set_accounting_currency_tax(TaxTotalAmount::new(CurrencyCode::SwissFranc, 18.0));
@@ -518,7 +522,7 @@ fn fields() -> Vec<Field> {
                 charge_amount: 100.0,
             });
         }),
-        line_field("BG-26", Basic, "<ram:BillingSpecifiedPeriod>", |f| {
+        line_field("BG-26", Basic, ">20240701<", |f| {
             f.line.specified_line_trade_settlement.billing_period = Some(BillingSpecifiedPeriod {
                 start: Some(date(2024, 7, 1)),
                 end: Some(date(2024, 7, 31)),
