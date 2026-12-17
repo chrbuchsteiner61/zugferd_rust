@@ -466,7 +466,7 @@ impl TryFrom<&str> for CountryCode {
             "NG" => Ok(CountryCode::Nigeria),
             "NU" => Ok(CountryCode::Niue),
             "NF" => Ok(CountryCode::NorfolkIsland),
-            "c" => Ok(CountryCode::NorthMacedonia),
+            "MK" => Ok(CountryCode::NorthMacedonia),
             "MP" => Ok(CountryCode::NorthernMarianaIslands),
             "NO" => Ok(CountryCode::Norway),
 
@@ -667,7 +667,7 @@ impl CountryCode {
             CountryCode::Germany => "DE",
             CountryCode::Ghana => "GH",
             CountryCode::Gibraltar => "GI",
-            CountryCode::Greece => "EL",
+            CountryCode::Greece => "GR",
             CountryCode::Greenland => "GL",
             CountryCode::Grenada => "GD",
             CountryCode::Guadeloupe => "GP",
@@ -752,7 +752,7 @@ impl CountryCode {
             CountryCode::Nigeria => "NG",
             CountryCode::Niue => "NU",
             CountryCode::NorfolkIsland => "NF",
-            CountryCode::NorthMacedonia => "c",
+            CountryCode::NorthMacedonia => "MK",
             CountryCode::NorthernMarianaIslands => "MP",
             CountryCode::Norway => "NO",
 
