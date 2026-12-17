@@ -258,6 +258,7 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
                 },
                 applicable_header_trade_delivery: delivery,
                 applicable_header_trade_settlement: ApplicableHeaderTradeSettlement {
+                    creditor_reference_id: self.creditor_reference_id,
                     tax_currency_code: self
                         .accounting_currency_tax
                         .as_ref()

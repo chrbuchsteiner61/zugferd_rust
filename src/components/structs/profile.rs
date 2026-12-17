@@ -443,6 +443,7 @@ fn restrict_delivery(gate: &mut Gate, delivery: &mut ApplicableHeaderTradeDelive
 
 fn restrict_settlement(gate: &mut Gate, settlement: &mut ApplicableHeaderTradeSettlement<'_>) {
     let ApplicableHeaderTradeSettlement {
+        creditor_reference_id,
         tax_currency_code,
         invoice_currency_code: _,
         specified_trade_settlement_payment_means: payment_means,
@@ -453,6 +454,12 @@ fn restrict_settlement(gate: &mut Gate, settlement: &mut ApplicableHeaderTradeSe
         specified_trade_settlement_header_monetary_summation: totals,
     } = settlement;
 
+    gate.option(
+        creditor_reference_id,
+        Wl,
+        "BT-90",
+        "bank assigned creditor identifier",
+    );
     gate.option(tax_currency_code, Wl, "BT-6", "VAT accounting currency");
 
     if let Some(BillingSpecifiedPeriod { start: _, end: _ }) = invoice_period {}

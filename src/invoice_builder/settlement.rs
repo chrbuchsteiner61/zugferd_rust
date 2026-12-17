@@ -16,6 +16,12 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         self
     }
 
+    /// Sets the bank assigned creditor identifier (BT-90). Blank input clears it.
+    pub fn set_creditor_reference_id(&mut self, id: &'invoice_builder str) -> &mut Self {
+        self.creditor_reference_id = (!id.trim().is_empty()).then_some(id);
+        self
+    }
+
     pub fn set_invoice_currency_code(&mut self, invoice_currency_code: CurrencyCode) -> &mut Self {
         self.invoice_currency_code = Some(invoice_currency_code);
         self

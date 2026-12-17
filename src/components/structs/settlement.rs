@@ -12,6 +12,13 @@ use serde::{Serialize, Serializer};
 
 #[derive(Serialize, Clone, Debug)]
 pub struct ApplicableHeaderTradeSettlement<'invoice> {
+    /// `BT-90`: Bank assigned creditor identifier (SEPA).
+    #[serde(
+        rename = "ram:CreditorReferenceID",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub creditor_reference_id: Option<&'invoice str>,
+
     /// BT-6, given together with the accounting currency VAT total.
     #[serde(
         rename = "ram:TaxCurrencyCode",

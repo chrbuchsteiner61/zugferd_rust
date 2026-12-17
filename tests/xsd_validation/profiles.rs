@@ -438,6 +438,9 @@ fn fields() -> Vec<Field> {
             f.builder
                 .set_specified_trade_payment_terms_description("Payment terms");
         }),
+        field("BT-90", Wl, ">DE98ZZZ09999999999<", |f| {
+            f.builder.set_creditor_reference_id("DE98ZZZ09999999999");
+        }),
         field("BT-89", Wl, ">MANDATE-1<", |f| {
             f.builder
                 .set_specified_trade_payment_terms_direct_debit_mandate_id("MANDATE-1");

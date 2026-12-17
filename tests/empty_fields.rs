@@ -300,3 +300,23 @@ fn basic_omits_empty_fields() {
 fn en16931_omits_empty_fields() {
     assert_empty_fields_omitted(SpecificationLevel::En16931);
 }
+
+#[test]
+fn creditor_reference_id_is_written_and_blank_is_not() {
+    let mut builder = without_lines_builder();
+    builder.set_creditor_reference_id("DE98ZZZ09999999999");
+    let xml = builder
+        .to_xml_string(SpecificationLevel::BasicWithoutLines)
+        .unwrap();
+    assert!(
+        xml.contains("<ram:CreditorReferenceID>DE98ZZZ09999999999</ram:CreditorReferenceID>"),
+        "{xml}"
+    );
+
+    let mut builder = without_lines_builder();
+    builder.set_creditor_reference_id("  ");
+    let xml = builder
+        .to_xml_string(SpecificationLevel::BasicWithoutLines)
+        .unwrap();
+    assert!(!xml.contains("CreditorReferenceID"), "{xml}");
+}
