@@ -441,6 +441,12 @@ fn fields() -> Vec<Field> {
         field("BT-90", Wl, ">DE98ZZZ09999999999<", |f| {
             f.builder.set_creditor_reference_id("DE98ZZZ09999999999");
         }),
+        field("BG-3", Wl, ">RE-PRECEDING-1<", |f| {
+            f.builder.set_preceding_invoice(
+                "RE-PRECEDING-1",
+                chrono::NaiveDate::from_ymd_opt(2025, 5, 2).unwrap(),
+            );
+        }),
         field("BT-89", Wl, ">MANDATE-1<", |f| {
             f.builder
                 .set_specified_trade_payment_terms_direct_debit_mandate_id("MANDATE-1");

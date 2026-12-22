@@ -58,6 +58,34 @@ pub struct ApplicableHeaderTradeSettlement<'invoice> {
     #[serde(rename = "ram:SpecifiedTradeSettlementHeaderMonetarySummation")]
     pub specified_trade_settlement_header_monetary_summation:
         SpecifiedTradeSettlementHeaderMonetarySummation,
+
+    /// BG-3: reference to a preceding invoice (BT-25, BT-26).
+    #[serde(
+        rename = "ram:InvoiceReferencedDocument",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub invoice_referenced_document: Option<InvoiceReferencedDocument<'invoice>>,
+}
+
+/// BG-3: the invoice that is corrected or cancelled by this document.
+#[derive(Serialize, Clone, Debug)]
+pub struct InvoiceReferencedDocument<'invoice> {
+    /// BT-25: number of the preceding invoice.
+    #[serde(rename = "ram:IssuerAssignedID")]
+    pub issuer_assigned_id: &'invoice str,
+
+    /// BT-26: issue date of the preceding invoice.
+    #[serde(
+        rename = "ram:FormattedIssueDateTime",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub formatted_issue_date_time: Option<FormattedIssueDateTime<'invoice>>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct FormattedIssueDateTime<'invoice> {
+    #[serde(rename = "qdt:DateTimeString")]
+    pub date_time_string: DateTimeString<'invoice>,
 }
 
 #[derive(Serialize, Clone, Debug)]

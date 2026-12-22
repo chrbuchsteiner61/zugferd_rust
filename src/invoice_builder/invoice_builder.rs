@@ -1,3 +1,4 @@
+use chrono::NaiveDate;
 use std::fmt;
 
 use serde::Serialize;
@@ -96,6 +97,7 @@ pub struct InvoiceBuilder<'invoice_builder> {
     specified_trade_allowance_charge: Vec<SpecifiedTradeAllowanceCharge<'invoice_builder>>,
     billing_specified_period: Option<BillingSpecifiedPeriod>,
     creditor_reference_id: Option<&'invoice_builder str>,
+    preceding_invoice: Option<(&'invoice_builder str, NaiveDate)>,
 
     //Basic specification
     included_supply_chain_trade_line_items: Vec<IncludedSupplyChainTradeLineItem<'invoice_builder>>,
@@ -180,6 +182,7 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
             specified_trade_allowance_charge: Vec::new(),
             billing_specified_period: None,
             creditor_reference_id: None,
+            preceding_invoice: None,
 
             included_supply_chain_trade_line_items: Vec::new(),
             buyer_trade_party_trading_business_name: None,

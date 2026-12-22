@@ -320,3 +320,26 @@ fn creditor_reference_id_is_written_and_blank_is_not() {
         .unwrap();
     assert!(!xml.contains("CreditorReferenceID"), "{xml}");
 }
+
+#[test]
+fn preceding_invoice_is_written_after_the_monetary_summation_and_blank_is_not() {
+    let date = chrono::NaiveDate::from_ymd_opt(2025, 5, 2).unwrap();
+    let mut builder = without_lines_builder();
+    builder.set_preceding_invoice("RE-1", date);
+    let xml = builder
+        .to_xml_string(SpecificationLevel::BasicWithoutLines)
+        .unwrap();
+    assert!(
+        xml.contains("</ram:SpecifiedTradeSettlementHeaderMonetarySummation>\n<ram:InvoiceReferencedDocument>\n<ram:IssuerAssignedID>RE-1</ram:IssuerAssignedID>")
+            || xml.contains("</ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:InvoiceReferencedDocument><ram:IssuerAssignedID>RE-1</ram:IssuerAssignedID>"),
+        "{xml}"
+    );
+    assert!(xml.contains(">20250502</qdt:DateTimeString>"), "{xml}");
+
+    let mut builder = without_lines_builder();
+    builder.set_preceding_invoice("  ", date);
+    let xml = builder
+        .to_xml_string(SpecificationLevel::BasicWithoutLines)
+        .unwrap();
+    assert!(!xml.contains("InvoiceReferencedDocument"), "{xml}");
+}

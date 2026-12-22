@@ -452,7 +452,20 @@ fn restrict_settlement(gate: &mut Gate, settlement: &mut ApplicableHeaderTradeSe
         specified_trade_allowance_charge: charges,
         specified_trade_payment_terms: payment_terms,
         specified_trade_settlement_header_monetary_summation: totals,
+        invoice_referenced_document,
     } = settlement;
+
+    if let Some(InvoiceReferencedDocument {
+        issuer_assigned_id: _,
+        formatted_issue_date_time: _,
+    }) = invoice_referenced_document
+    {}
+    gate.option(
+        invoice_referenced_document,
+        Wl,
+        "BG-3",
+        "preceding invoice reference",
+    );
 
     gate.option(
         creditor_reference_id,

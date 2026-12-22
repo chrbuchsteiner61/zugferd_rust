@@ -272,6 +272,14 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
                     specified_trade_allowance_charge: self.specified_trade_allowance_charge.clone(),
                     specified_trade_payment_terms: self.specified_trade_payment_terms.clone(),
                     specified_trade_settlement_header_monetary_summation: monetary_summation,
+                    invoice_referenced_document: self.preceding_invoice.map(|(number, date)| {
+                        InvoiceReferencedDocument {
+                            issuer_assigned_id: number,
+                            formatted_issue_date_time: Some(FormattedIssueDateTime {
+                                date_time_string: DateTimeString::new(date),
+                            }),
+                        }
+                    }),
                 },
             },
         ))

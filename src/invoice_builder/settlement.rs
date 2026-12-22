@@ -1,4 +1,5 @@
 use super::InvoiceBuilder;
+use chrono::NaiveDate;
 use crate::components::enums::currency_code::CurrencyCode;
 use crate::components::structs::{
     FinancialCard, PayeeFinancialAccount, PayeeFinancialAccountInfo,
@@ -19,6 +20,17 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
     /// Sets the bank assigned creditor identifier (BT-90). Blank input clears it.
     pub fn set_creditor_reference_id(&mut self, id: &'invoice_builder str) -> &mut Self {
         self.creditor_reference_id = (!id.trim().is_empty()).then_some(id);
+        self
+    }
+
+    /// Sets the reference to the preceding invoice (BG-3): its number (BT-25) and issue date
+    /// (BT-26). A blank number clears it.
+    pub fn set_preceding_invoice(
+        &mut self,
+        number: &'invoice_builder str,
+        issue_date: NaiveDate,
+    ) -> &mut Self {
+        self.preceding_invoice = (!number.trim().is_empty()).then_some((number, issue_date));
         self
     }
 
