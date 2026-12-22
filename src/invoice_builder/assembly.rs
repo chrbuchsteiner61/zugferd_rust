@@ -243,6 +243,12 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
                                 .iter()
                                 .any(Option::is_some)
                         }),
+                        specified_tax_registration: non_empty(self.buyers_specified_tax_registration)
+                            .map(|id| SpecifiedTaxRegistration {
+                                id: SpecifiedTaxRegistrationID::new(id),
+                            })
+                            .into_iter()
+                            .collect(),
                     },
                     tax_representative: self.tax_representative.clone(),
                     seller_order_reference: self.seller_order_reference,

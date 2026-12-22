@@ -154,6 +154,9 @@
 <ram:CountryID>DE</ram:CountryID>
 <ram:CountrySubDivisionName>Buyer region</ram:CountrySubDivisionName>
 </ram:PostalTradeAddress>
+<ram:SpecifiedTaxRegistration>
+<ram:ID schemeID="VA">DE987654321</ram:ID>
+</ram:SpecifiedTaxRegistration>
 </ram:BuyerTradeParty>
 <ram:SellerTaxRepresentativeTradeParty>
 <ram:Name>Representative</ram:Name>

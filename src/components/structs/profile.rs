@@ -291,7 +291,11 @@ fn restrict_buyer(gate: &mut Gate, buyer: &mut BuyerTradeParty<'_>) {
         specified_legal_organization,
         contact,
         postal_trade_address,
+        specified_tax_registration,
     } = buyer;
+
+    for SpecifiedTaxRegistration { id: _ } in specified_tax_registration.iter() {}
+    gate.list(specified_tax_registration, Wl, "BT-48", "buyer VAT identifier");
 
     if let Some(SpecifiedLegalOrganization {
         id: _,

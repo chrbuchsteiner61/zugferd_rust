@@ -222,6 +222,12 @@ pub struct BuyerTradeParty<'invoice> {
         skip_serializing_if = "Option::is_none"
     )]
     pub postal_trade_address: Option<PostalTradeAddress<'invoice>>,
+    /// BT-48: buyer VAT identifier.
+    #[serde(
+        rename = "ram:SpecifiedTaxRegistration",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub specified_tax_registration: Vec<SpecifiedTaxRegistration<'invoice>>,
 }
 
 /// Composite struct for trade contact information (person, department, phone)

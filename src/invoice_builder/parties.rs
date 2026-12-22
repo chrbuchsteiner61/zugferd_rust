@@ -192,6 +192,16 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
         self
     }
 
+    /// Sets the buyer VAT identifier (BT-48), e.g. "DE123456789". Blank input clears it.
+    pub fn set_buyers_specified_tax_registration<T: Into<&'invoice_builder str>>(
+        &mut self,
+        buyers_specified_tax_registration: T,
+    ) -> &mut Self {
+        let id = buyers_specified_tax_registration.into();
+        self.buyers_specified_tax_registration = (!id.trim().is_empty()).then_some(id);
+        self
+    }
+
     pub fn set_buyers_name<T: Into<&'invoice_builder str>>(&mut self, buyers_name: T) -> &mut Self {
         self.buyers_name = Some(buyers_name.into());
         self

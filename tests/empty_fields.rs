@@ -343,3 +343,25 @@ fn preceding_invoice_is_written_after_the_monetary_summation_and_blank_is_not() 
         .unwrap();
     assert!(!xml.contains("InvoiceReferencedDocument"), "{xml}");
 }
+
+#[test]
+fn buyer_tax_registration_is_written_and_blank_is_not() {
+    let mut builder = without_lines_builder();
+    builder.set_buyers_specified_tax_registration("DE987654321");
+    let xml = builder
+        .to_xml_string(SpecificationLevel::BasicWithoutLines)
+        .unwrap();
+    let buyer = &xml[xml.find("<ram:BuyerTradeParty>").unwrap()..xml.find("</ram:BuyerTradeParty>").unwrap()];
+    assert!(
+        buyer.contains("<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"VA\">DE987654321</ram:ID></ram:SpecifiedTaxRegistration>"),
+        "{buyer}"
+    );
+
+    let mut builder = without_lines_builder();
+    builder.set_buyers_specified_tax_registration("  ");
+    let xml = builder
+        .to_xml_string(SpecificationLevel::BasicWithoutLines)
+        .unwrap();
+    let buyer = &xml[xml.find("<ram:BuyerTradeParty>").unwrap()..xml.find("</ram:BuyerTradeParty>").unwrap()];
+    assert!(!buyer.contains("SpecifiedTaxRegistration"), "{buyer}");
+}

@@ -72,6 +72,7 @@ pub struct InvoiceBuilder<'invoice_builder> {
     buyers_name: Option<&'invoice_builder str>,
     // BT-47
     buyers_specified_legal_organization: Option<&'invoice_builder str>,
+    buyers_specified_tax_registration: Option<&'invoice_builder str>,
     buyers_order_specified_document: Option<&'invoice_builder str>,
     occurrence_date: Option<DateTimeString<'invoice_builder>>,
     invoice_currency_code: Option<CurrencyCode>,
@@ -159,6 +160,7 @@ impl<'invoice_builder> InvoiceBuilder<'invoice_builder> {
             sellers_specified_tax_registration: None,
             buyers_name: None,
             buyers_specified_legal_organization: None,
+            buyers_specified_tax_registration: None,
             buyers_order_specified_document: None,
             occurrence_date: None,
             invoice_currency_code: None,

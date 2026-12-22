@@ -441,6 +441,10 @@ fn fields() -> Vec<Field> {
         field("BT-90", Wl, ">DE98ZZZ09999999999<", |f| {
             f.builder.set_creditor_reference_id("DE98ZZZ09999999999");
         }),
+        field("BT-48", Wl, ">DE987654321<", |f| {
+            f.builder
+                .set_buyers_specified_tax_registration("DE987654321");
+        }),
         field("BG-3", Wl, ">RE-PRECEDING-1<", |f| {
             f.builder.set_preceding_invoice(
                 "RE-PRECEDING-1",
