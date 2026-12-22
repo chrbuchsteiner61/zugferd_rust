@@ -351,7 +351,8 @@ fn buyer_tax_registration_is_written_and_blank_is_not() {
     let xml = builder
         .to_xml_string(SpecificationLevel::BasicWithoutLines)
         .unwrap();
-    let buyer = &xml[xml.find("<ram:BuyerTradeParty>").unwrap()..xml.find("</ram:BuyerTradeParty>").unwrap()];
+    let buyer = &xml
+        [xml.find("<ram:BuyerTradeParty>").unwrap()..xml.find("</ram:BuyerTradeParty>").unwrap()];
     assert!(
         buyer.contains("<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"VA\">DE987654321</ram:ID></ram:SpecifiedTaxRegistration>"),
         "{buyer}"
@@ -362,6 +363,7 @@ fn buyer_tax_registration_is_written_and_blank_is_not() {
     let xml = builder
         .to_xml_string(SpecificationLevel::BasicWithoutLines)
         .unwrap();
-    let buyer = &xml[xml.find("<ram:BuyerTradeParty>").unwrap()..xml.find("</ram:BuyerTradeParty>").unwrap()];
+    let buyer = &xml
+        [xml.find("<ram:BuyerTradeParty>").unwrap()..xml.find("</ram:BuyerTradeParty>").unwrap()];
     assert!(!buyer.contains("SpecifiedTaxRegistration"), "{buyer}");
 }
